@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -41,6 +42,8 @@ type updateSettingForm struct {
 	ClearSmtpPassword      bool   `json:"clearSmtpPassword" form:"clearSmtpPassword"`
 	ClearDiscordBotToken   bool   `json:"clearDiscordBotToken" form:"clearDiscordBotToken"`
 	ClearOauthClientSecret bool   `json:"clearOauthClientSecret" form:"clearOauthClientSecret"`
+	ClearWechatWebhookURL  bool   `json:"clearWechatWebhookURL" form:"clearWechatWebhookURL"`
+	ClearWechatToken       bool   `json:"clearWechatToken" form:"clearWechatToken"`
 }
 
 type validateRegexForm struct {
@@ -83,6 +86,7 @@ func (a *SettingController) initRouter(g *gin.RouterGroup) {
 	g.POST("/testTgBot", a.testTgBot)
 	g.POST("/tgBotCapabilities", a.tgBotCapabilities)
 	g.POST("/testDiscord", a.testDiscord)
+	g.POST("/testWechat", a.testWechat)
 }
 
 func (a *SettingController) validateRegex(c *gin.Context) {
@@ -158,6 +162,8 @@ func (a *SettingController) updateSetting(c *gin.Context) {
 		SmtpPassword:      form.ClearSmtpPassword,
 		DiscordBotToken:   form.ClearDiscordBotToken,
 		OauthClientSecret: form.ClearOauthClientSecret,
+		WechatWebhookURL:  form.ClearWechatWebhookURL,
+		WechatToken:       form.ClearWechatToken,
 	})
 	if err == nil && twoFactorErr == nil && !oldTwoFactor && allSetting.TwoFactorEnable {
 		if bumpErr := a.userService.BumpLoginEpoch(); bumpErr != nil {
@@ -190,6 +196,9 @@ func (a *SettingController) updateSetting(c *gin.Context) {
 		if discordChanged {
 			reloadDiscordFunc()
 		}
+	}
+	if err == nil && reloadWechatFunc != nil {
+		reloadWechatFunc()
 	}
 	jsonMsg(c, I18nWeb(c, "pages.settings.toasts.modifySettings"), err)
 }
@@ -228,8 +237,13 @@ func (a *SettingController) updateUser(c *gin.Context) {
 
 // restartPanel restarts the panel service after a delay.
 func (a *SettingController) restartPanel(c *gin.Context) {
+	answer := entity.PanelRestart{TLS: c.Request.TLS != nil, NextTLS: a.settingService.DirectHTTPSConfigured()}
+	if addr, ok := c.Request.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr); ok {
+		answer.Port = addr.Port
+	}
+	answer.NextPort, _ = a.settingService.GetListenPort()
 	err := a.panelService.RestartPanel(time.Second * 3)
-	jsonMsg(c, I18nWeb(c, "pages.settings.restartPanelSuccess"), err)
+	jsonMsgObj(c, I18nWeb(c, "pages.settings.restartPanelSuccess"), answer, err)
 }
 
 // getDefaultXrayConfig retrieves the default Xray configuration.

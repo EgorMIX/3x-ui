@@ -34,9 +34,14 @@ done < <(git diff --name-only --diff-filter=U -- frontend/src/generated)
 
 bash scripts/fork-brand.sh
 printf '%s-oidc.1' "${tag#v}" > internal/config/version
-git add -A .github/workflows bot_context_test.go install.sh update.sh x-ui.sh internal/config/version \
+git add -A .github/workflows install.sh update.sh x-ui.sh internal/config/version \
     internal/web/service/panel/panel.go frontend/src/layouts/AppSidebar.tsx \
     docs/public/openapi.json frontend/public/openapi.json frontend/src/generated
+
+# Stage the branded deletion only when this path exists in the index.
+if git ls-files --error-unmatch bot_context_test.go > /dev/null 2>&1; then
+    git add -A -- bot_context_test.go
+fi
 
 conflicts=$(git diff --name-only --diff-filter=U)
 if [[ -n "$conflicts" ]]; then

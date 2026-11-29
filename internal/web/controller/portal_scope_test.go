@@ -179,11 +179,11 @@ func TestPortalClientFieldError(t *testing.T) {
 		wantErr string
 	}{
 		{name: "plain new client"},
-		{name: "new client opening ports", client: model.Client{ForwardedPorts: "8080"}, wantErr: "forwardedPorts"},
+		{name: "new client opening ports", client: model.Client{ForwardedPorts: portalPorts("8080")}, wantErr: "forwardedPorts"},
 		{name: "new client naming an outbound", client: model.Client{Reverse: &model.ClientReverse{Tag: "direct"}}, wantErr: "reverse"},
-		{name: "stored values sent back", current: stored, client: model.Client{ForwardedPorts: " 5000 ", Reverse: &model.ClientReverse{Tag: "own"}}},
+		{name: "stored values sent back", current: stored, client: model.Client{ForwardedPorts: portalPorts(" 5000 "), Reverse: &model.ClientReverse{Tag: "own"}}},
 		{name: "omitted values", current: stored},
-		{name: "changed ports", current: stored, client: model.Client{ForwardedPorts: "5000,5001"}, wantErr: "forwardedPorts"},
+		{name: "changed ports", current: stored, client: model.Client{ForwardedPorts: portalPorts("5000,5001")}, wantErr: "forwardedPorts"},
 		{name: "changed reverse", current: stored, client: model.Client{Reverse: &model.ClientReverse{Tag: "direct"}}, wantErr: "reverse"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -237,3 +237,5 @@ func TestPortalTokenCannotSetHostFields(t *testing.T) {
 		}
 	}
 }
+
+func portalPorts(value string) *string { return &value }

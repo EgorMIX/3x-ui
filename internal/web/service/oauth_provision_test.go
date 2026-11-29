@@ -401,3 +401,59 @@ func TestClaimOauthRecordHasOneWinner(t *testing.T) {
 		t.Fatalf("subject = %q, want first", got.OauthSubject)
 	}
 }
+
+func TestOAuthReconcilePreservesWireguardDeviceIdentity(t *testing.T) {
+	setupBulkDB(t)
+	inboundSvc := &InboundService{}
+	clientSvc := &ClientService{}
+	prov := &OAuthProvisionService{}
+	cfg := config.OAuthConfig{UserInboundRemarks: []string{"oauth-wg"}}
+	first := mkInbound(t, 51980, model.WireGuard, wgServerSettings())
+	if err := database.GetDB().Model(first).Update("remark", "oauth-wg").Error; err != nil {
+		t.Fatal(err)
+	}
+	subID, _, err := prov.EnsureUserClient(inboundSvc, clientSvc, cfg, "wg-subject", "oidc@wg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := clientSvc.AddWireguardDevice("oidc@wg", "Phone"); err != nil {
+		t.Fatal(err)
+	}
+	before, err := clientSvc.WireguardDevices("oidc@wg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(before.Inbounds) != 1 || len(before.Inbounds[0].Devices) != 2 {
+		t.Fatalf("before: %+v", before)
+	}
+	second := mkInbound(t, 51981, model.WireGuard, wgServerSettings())
+	if err := database.GetDB().Model(second).Update("remark", "oauth-wg").Error; err != nil {
+		t.Fatal(err)
+	}
+	attached, _, err := prov.ReconcileAll(inboundSvc, clientSvc, cfg)
+	if err != nil || attached != 1 {
+		t.Fatalf("reconcile: attached=%d err=%v", attached, err)
+	}
+	after, err := clientSvc.WireguardDevices("oidc@wg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after.Inbounds) != 2 {
+		t.Fatalf("inbounds=%d, want 2", len(after.Inbounds))
+	}
+	for _, inbound := range after.Inbounds {
+		if len(inbound.Devices) != 2 {
+			t.Fatalf("devices=%d, want 2", len(inbound.Devices))
+		}
+		for i, device := range inbound.Devices {
+			want := before.Inbounds[0].Devices[i]
+			if device.Id != want.Id || device.PrivateKey != want.PrivateKey || device.PublicKey != want.PublicKey || device.Name != want.Name {
+				t.Fatalf("device identity changed on inbound %d", inbound.InboundId)
+			}
+		}
+	}
+	gotSubID, _, err := prov.EnsureUserClient(inboundSvc, clientSvc, cfg, "wg-subject", "renamed@wg")
+	if err != nil || gotSubID != subID {
+		t.Fatalf("next login: subID=%q want=%q err=%v", gotSubID, subID, err)
+	}
+}

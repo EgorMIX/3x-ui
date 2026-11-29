@@ -32,6 +32,27 @@ _openapi:
       title: Returns whether 2FA is enabled on the panel — used by the login page to
         decide whether to show the OTP field.
       url: '#returns-whether-2fa-is-enabled-on-the-panel--used-by-the-login-page-to-decide-whether-to-show-the-otp-field'
+    - depth: 2
+      title: Returns whether OIDC (SSO) login is active — configured via the
+        XUI_OAUTH_* environment or the panel settings — so the login page can
+        show the SSO button.
+      url: '#returns-whether-oidc-sso-login-is-active--configured-via-the-xui_oauth_-environment-or-the-panel-settings--so-the-login-page-can-show-the-sso-button'
+    - depth: 2
+      title: 'Starts the OIDC Authorization-Code + PKCE flow: stores per-login
+        state/nonce/verifier on the session and redirects the browser to the
+        identity provider.'
+      url: '#starts-the-oidc-authorization-code--pkce-flow-stores-per-login-statenonceverifier-on-the-session-and-redirects-the-browser-to-the-identity-provider'
+    - depth: 2
+      title: 'OIDC redirect target: validates state, exchanges the code, verifies the
+        ID token, maps the caller to a role via group claims, and opens a
+        session. Admins land in the panel; user-tier callers are provisioned a
+        client and sent to their cabinet.'
+      url: '#oidc-redirect-target-validates-state-exchanges-the-code-verifies-the-id-token-maps-the-caller-to-a-role-via-group-claims-and-opens-a-session-admins-land-in-the-panel-user-tier-callers-are-provisioned-a-client-and-sent-to-their-cabinet'
+    - depth: 2
+      title: "Self-service cabinet feed: returns the user-tier caller's subscription
+        URL, share links and traffic, keyed by the client subId bound to their
+        session."
+      url: '#self-service-cabinet-feed-returns-the-user-tier-callers-subscription-url-share-links-and-traffic-keyed-by-the-client-subid-bound-to-their-session'
   structuredData:
     headings:
       - content: Authenticate with username + password and receive a session cookie.
@@ -53,6 +74,23 @@ _openapi:
       - content: Returns whether 2FA is enabled on the panel — used by the login page to
           decide whether to show the OTP field.
         id: returns-whether-2fa-is-enabled-on-the-panel--used-by-the-login-page-to-decide-whether-to-show-the-otp-field
+      - content: Returns whether OIDC (SSO) login is active — configured via the
+          XUI_OAUTH_* environment or the panel settings — so the login page can
+          show the SSO button.
+        id: returns-whether-oidc-sso-login-is-active--configured-via-the-xui_oauth_-environment-or-the-panel-settings--so-the-login-page-can-show-the-sso-button
+      - content: 'Starts the OIDC Authorization-Code + PKCE flow: stores per-login
+          state/nonce/verifier on the session and redirects the browser to the
+          identity provider.'
+        id: starts-the-oidc-authorization-code--pkce-flow-stores-per-login-statenonceverifier-on-the-session-and-redirects-the-browser-to-the-identity-provider
+      - content: 'OIDC redirect target: validates state, exchanges the code, verifies
+          the ID token, maps the caller to a role via group claims, and opens a
+          session. Admins land in the panel; user-tier callers are provisioned a
+          client and sent to their cabinet.'
+        id: oidc-redirect-target-validates-state-exchanges-the-code-verifies-the-id-token-maps-the-caller-to-a-role-via-group-claims-and-opens-a-session-admins-land-in-the-panel-user-tier-callers-are-provisioned-a-client-and-sent-to-their-cabinet
+      - content: "Self-service cabinet feed: returns the user-tier caller's subscription
+          URL, share links and traffic, keyed by the client subId bound to their
+          session."
+        id: self-service-cabinet-feed-returns-the-user-tier-callers-subscription-url-share-links-and-traffic-keyed-by-the-client-subid-bound-to-their-session
     contents: []
 ---
 
@@ -63,7 +101,7 @@ export default function Layout(props) {
   return (
     <>
       {props.children}
-      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/login","method":"post"},{"path":"/logout","method":"post"},{"path":"/csrf-token","method":"get"},{"path":"/sponsors","method":"get"},{"path":"/getTwoFactorEnable","method":"post"}]} showTitle />
+      <OpenAPIPage document="./public/openapi.json" webhooks={[]} operations={[{"path":"/login","method":"post"},{"path":"/logout","method":"post"},{"path":"/csrf-token","method":"get"},{"path":"/sponsors","method":"get"},{"path":"/getTwoFactorEnable","method":"post"},{"path":"/getOAuthEnable","method":"get"},{"path":"/oauth/login","method":"get"},{"path":"/oauth/callback","method":"get"},{"path":"/cabinet/data","method":"get"}]} showTitle />
     </>
   );
 }
