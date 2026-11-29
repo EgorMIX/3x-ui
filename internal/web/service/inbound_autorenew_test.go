@@ -121,6 +121,12 @@ func TestAutoRenewClients_RestoresOnlyWhatTheLifecycleJobDisabled(t *testing.T) 
 	// A whole second, as autoRenewClients compares against those, and far enough
 	// away for the operator's calls below to land before it.
 	deadline := (time.Now().Unix() + 3) * 1000
+	// Recheck wall time: WSL can adjust it while a monotonic sleep is running.
+	waitUntil := func(deadlineMs int64) {
+		for remaining := time.Until(time.UnixMilli(deadlineMs)); remaining > 0; remaining = time.Until(time.UnixMilli(deadlineMs)) {
+			time.Sleep(remaining)
+		}
+	}
 	wantEnable := map[string]bool{
 		"bulk-banned@x": false,
 		"edit-banned@x": false,
@@ -160,7 +166,7 @@ func TestAutoRenewClients_RestoresOnlyWhatTheLifecycleJobDisabled(t *testing.T) 
 		t.Fatal("the operator's calls landed after the deadline; the setup is too slow")
 	}
 
-	time.Sleep(time.Until(time.UnixMilli(deadline)))
+	waitUntil(deadline)
 	// A tick this close to the deadline disables what the next one renews.
 	if _, _, _, err := inboundSvc.disableInvalidClients(database.GetDB(), newTrafficMutationBatch()); err != nil {
 		t.Fatalf("disableInvalidClients: %v", err)
@@ -171,7 +177,7 @@ func TestAutoRenewClients_RestoresOnlyWhatTheLifecycleJobDisabled(t *testing.T) 
 		}
 	}
 
-	time.Sleep(time.Until(time.UnixMilli(deadline + 1000)))
+	waitUntil(deadline + 1000)
 	if _, _, err := inboundSvc.AddTraffic(nil, nil); err != nil {
 		t.Fatalf("AddTraffic: %v", err)
 	}
