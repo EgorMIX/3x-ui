@@ -11878,7 +11878,7 @@
         "tags": [
           "Server"
         ],
-        "summary": "Check whether a newer 3x-ui release is available on GitHub.",
+        "summary": "Check the latest stable fork release on GitHub. A failed check returns success=false.",
         "operationId": "get_panel_api_server_getPanelUpdateInfo",
         "responses": {
           "200": {
@@ -12524,7 +12524,7 @@
         "tags": [
           "Server"
         ],
-        "summary": "Self-update the panel to the latest version. The server restarts on success. Bearer-token callers need admin or node-admin scope.",
+        "summary": "Update the panel to the latest stable fork release. The server restarts on success. Bearer-token callers need admin or node-admin scope.",
         "operationId": "post_panel_api_server_updatePanel",
         "requestBody": {
           "required": false,
@@ -12535,7 +12535,7 @@
                 "properties": {
                   "dev": {
                     "type": "boolean",
-                    "description": "Override this run's channel. Omit to use the panel's configured channel."
+                    "description": "Omit or pass false for stable updates. This fork rejects true."
                   }
                 }
               }
@@ -12576,7 +12576,7 @@
         "tags": [
           "Server"
         ],
-        "summary": "Toggle the panel update channel between stable and the rolling per-commit dev release. Only effective on dev builds.",
+        "summary": "Clear a legacy dev channel selection. Only stable updates are supported.",
         "operationId": "post_panel_api_server_setUpdateChannel",
         "requestBody": {
           "required": true,
@@ -12587,7 +12587,7 @@
                 "properties": {
                   "dev": {
                     "type": "boolean",
-                    "description": "true = dev channel, false = stable."
+                    "description": "Send false to clear the old setting. Sending true fails."
                   }
                 },
                 "required": [
@@ -19557,7 +19557,7 @@
         "tags": [
           "Nodes"
         ],
-        "summary": "Trigger the official panel self-updater on each given node (downloads the latest release and restarts). Only enabled, online nodes are updated; offline/disabled ones are reported as skipped. Set \"dev\": true to move the nodes to the rolling per-commit dev channel instead of the latest stable release. Returns a per-node result list.",
+        "summary": "Update enabled, online nodes to their latest stable release and restart them. Omit dev or pass false. Sending true fails before contacting nodes. Results list skipped nodes and errors.",
         "operationId": "post_panel_api_nodes_updatePanel",
         "requestBody": {
           "required": true,

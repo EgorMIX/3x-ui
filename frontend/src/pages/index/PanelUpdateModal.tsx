@@ -1,23 +1,14 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Button, Modal, Switch, Tag } from 'antd';
+import { Alert, Button, Modal, Spin, Tag } from 'antd';
 import { CloudDownloadOutlined } from '@ant-design/icons';
 
+import type { PanelUpdateInfo } from '@/api/queries/usePanelUpdateInfo';
 import { HttpUtil, PromiseUtil } from '@/utils';
 import { formatPanelVersion } from '@/lib/panel-version';
 import type { PanelUpdateStatus } from '@/generated/types';
 import './VersionModal.css';
 
 type UpdateOutcome = 'success' | 'failed' | 'timeout';
-
-export interface PanelUpdateInfo {
-  channel?: string;
-  currentVersion: string;
-  latestVersion: string;
-  currentCommit?: string;
-  latestCommit?: string;
-  updateAvailable: boolean;
-}
 
 interface BusyEvent {
   busy: boolean;
@@ -27,8 +18,8 @@ interface BusyEvent {
 interface PanelUpdateModalProps {
   open: boolean;
   info: PanelUpdateInfo;
-  devChannelEnable?: boolean;
-  onChannelChange?: (dev: boolean) => void | Promise<void>;
+  checking: boolean;
+  onRetry: () => void;
   onClose: () => void;
   onBusy: (e: BusyEvent) => void;
 }
@@ -36,16 +27,15 @@ interface PanelUpdateModalProps {
 export default function PanelUpdateModal({
   open,
   info,
-  devChannelEnable,
-  onChannelChange,
+  checking,
+  onRetry,
   onClose,
   onBusy,
 }: PanelUpdateModalProps) {
   const { t } = useTranslation();
   const [modal, contextHolder] = Modal.useModal();
-  const [channelBusy, setChannelBusy] = useState(false);
-
-  const isDev = info.channel === 'dev';
+  const confirmed = !checking && !!info.latestVersion.trim();
+  const available = confirmed && info.updateAvailable;
 
   async function pollUpdateStatus(expectedRunId: string): Promise<UpdateOutcome> {
     await PromiseUtil.sleep(5000);
@@ -68,16 +58,6 @@ export default function PanelUpdateModal({
       await PromiseUtil.sleep(2000);
     }
     return 'timeout';
-  }
-
-  async function handleChannel(checked: boolean) {
-    if (!onChannelChange) return;
-    setChannelBusy(true);
-    try {
-      await onChannelChange(checked);
-    } finally {
-      setChannelBusy(false);
-    }
   }
 
   async function runPanelUpdate() {
@@ -132,7 +112,7 @@ export default function PanelUpdateModal({
     <>
       {contextHolder}
       <Modal open={open} title={t('pages.index.updatePanel')} footer={null} onCancel={onClose}>
-        {info.updateAvailable && (
+        {available && (
           <Alert
             type="warning"
             className="mb-12"
@@ -143,49 +123,34 @@ export default function PanelUpdateModal({
 
         <div className="version-list">
           <div className="version-list-item">
-            <span>{t('pages.index.devChannel')}</span>
-            <Switch
-              aria-label={t('pages.index.devChannel')}
-              checked={!!devChannelEnable}
-              loading={channelBusy}
-              onChange={handleChannel}
-            />
+            <span>{t('pages.index.currentPanelVersion')}</span>
+            <Tag color="green">
+              {formatPanelVersion(window.X_UI_CUR_VER || info.currentVersion) || '?'}
+            </Tag>
           </div>
-        </div>
-
-        {devChannelEnable && (
-          <Alert
-            type="info"
-            className="mb-12"
-            title={t('pages.index.devChannelWarning')}
-            showIcon
-          />
-        )}
-
-        <div className="version-list">
-          <div className="version-list-item">
-            <span>
-              {isDev ? t('pages.index.currentCommit') : t('pages.index.currentPanelVersion')}
-            </span>
-            {isDev ? (
-              <Tag color="green">{info.currentCommit || '?'}</Tag>
-            ) : (
-              <Tag color="green">
-                {formatPanelVersion(window.X_UI_CUR_VER || info.currentVersion) || '?'}
-              </Tag>
-            )}
-          </div>
-          {info.updateAvailable ? (
-            <div className="version-list-item">
-              <span>
-                {isDev ? t('pages.index.latestCommit') : t('pages.index.latestPanelVersion')}
-              </span>
-              <Tag color="purple">{(isDev ? info.latestCommit : info.latestVersion) || '-'}</Tag>
+          {checking ? (
+            <div className="version-list-item" role="status">
+              <Spin size="small" /> {t('loading')}
             </div>
+          ) : !confirmed ? (
+            <Alert
+              type="warning"
+              showIcon
+              title={t('pages.index.panelUpdateCheckFailed')}
+              action={
+                <Button size="small" onClick={onRetry}>
+                  {t('refresh')}
+                </Button>
+              }
+            />
           ) : (
             <div className="version-list-item">
-              <span>{t('pages.index.panelUpToDate')}</span>
-              <Tag color="green">{t('pages.index.panelUpToDate')}</Tag>
+              <span>{t('pages.index.latestPanelVersion')}</span>
+              <Tag color={available ? 'purple' : 'green'}>
+                {available
+                  ? formatPanelVersion(info.latestVersion)
+                  : t('pages.index.panelUpToDate')}
+              </Tag>
             </div>
           )}
         </div>
@@ -193,7 +158,7 @@ export default function PanelUpdateModal({
         <div className="actions-row">
           <Button
             type="primary"
-            disabled={!info.updateAvailable}
+            disabled={!available}
             onClick={updatePanel}
             icon={<CloudDownloadOutlined aria-hidden />}
           >

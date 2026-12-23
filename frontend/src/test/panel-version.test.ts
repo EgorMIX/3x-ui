@@ -4,6 +4,14 @@ import { formatPanelVersion, isPanelUpdateAvailable } from '@/lib/panel-version'
 
 // Parity with web/service/panel.go isNewerVersion.
 describe('isPanelUpdateAvailable', () => {
+  it('orders fork revisions numerically and never advertises an older build', () => {
+    expect(isPanelUpdateAvailable('v3.13.0-oidc.1', '3.13.0-oidc.2')).toBe(false);
+    expect(isPanelUpdateAvailable('v3.13.0-oidc.9', '3.13.0-oidc.10')).toBe(false);
+    expect(isPanelUpdateAvailable('v3.13.0-oidc.10', '3.13.0-oidc.9')).toBe(true);
+    expect(isPanelUpdateAvailable('v3.12.0-oidc.3', '3.13.0-oidc.1')).toBe(false);
+    expect(isPanelUpdateAvailable('v3.13.0-oidc.1', '3.13.0')).toBe(true);
+  });
+
   it('flags a strictly newer latest', () => {
     expect(isPanelUpdateAvailable('2.6.5', '2.6.4')).toBe(true);
     expect(isPanelUpdateAvailable('v2.7.0', 'v2.6.9')).toBe(true);

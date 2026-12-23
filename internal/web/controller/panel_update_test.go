@@ -15,11 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// newPanelUpdateTestEngine registers only updatePanel/getUpdateStatus directly
-// on the controller's zero value, bypassing NewServerController's cron/metrics
-// setup (unrelated to these two handlers, and unnecessary weight for a unit
-// test). Callers must set up a DB first (newHostTestDB(t)) since StartUpdate
-// reads the dev-channel setting before doing anything else.
+// newPanelUpdateTestEngine avoids cron and metrics setup in the full controller.
 func newPanelUpdateTestEngine() *gin.Engine {
 	a := &ServerController{}
 	engine := gin.New()

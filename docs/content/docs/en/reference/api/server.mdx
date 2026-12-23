@@ -64,8 +64,9 @@ _openapi:
       title: List Xray binary versions available for install on this host.
       url: '#list-xray-binary-versions-available-for-install-on-this-host'
     - depth: 2
-      title: Check whether a newer 3x-ui release is available on GitHub.
-      url: '#check-whether-a-newer-3x-ui-release-is-available-on-github'
+      title: Check the latest stable fork release on GitHub. A failed check returns
+        success=false.
+      url: '#check-the-latest-stable-fork-release-on-github-a-failed-check-returns-successfalse'
     - depth: 2
       title: Report the outcome of the most recently launched panel self-update (see
         POST updatePanel). Compare the returned runId against the one
@@ -127,13 +128,12 @@ _openapi:
         newest release.
       url: '#download-and-install-the-specified-xray-version-pass-latest-for-the-newest-release'
     - depth: 2
-      title: Self-update the panel to the latest version. The server restarts on
-        success. Bearer-token callers need admin or node-admin scope.
-      url: '#self-update-the-panel-to-the-latest-version-the-server-restarts-on-success-bearer-token-callers-need-admin-or-node-admin-scope'
+      title: Update the panel to the latest stable fork release. The server restarts
+        on success. Bearer-token callers need admin or node-admin scope.
+      url: '#update-the-panel-to-the-latest-stable-fork-release-the-server-restarts-on-success-bearer-token-callers-need-admin-or-node-admin-scope'
     - depth: 2
-      title: Toggle the panel update channel between stable and the rolling per-commit
-        dev release. Only effective on dev builds.
-      url: '#toggle-the-panel-update-channel-between-stable-and-the-rolling-per-commit-dev-release-only-effective-on-dev-builds'
+      title: Clear a legacy dev channel selection. Only stable updates are supported.
+      url: '#clear-a-legacy-dev-channel-selection-only-stable-updates-are-supported'
     - depth: 2
       title: Refresh the default GeoIP / GeoSite data files. Use the /:fileName
         variant to update one file.
@@ -240,8 +240,9 @@ _openapi:
         id: time-series-of-observatory-probe-results-for-one-outbound-tag-same-t-v-shape-as-the-other-history-endpoints
       - content: List Xray binary versions available for install on this host.
         id: list-xray-binary-versions-available-for-install-on-this-host
-      - content: Check whether a newer 3x-ui release is available on GitHub.
-        id: check-whether-a-newer-3x-ui-release-is-available-on-github
+      - content: Check the latest stable fork release on GitHub. A failed check returns
+          success=false.
+        id: check-the-latest-stable-fork-release-on-github-a-failed-check-returns-successfalse
       - content: Report the outcome of the most recently launched panel self-update (see
           POST updatePanel). Compare the returned runId against the one
           updatePanel returned to tell this run apart from a stale result.
@@ -287,12 +288,12 @@ _openapi:
       - content: Download and install the specified Xray version. Pass "latest" for the
           newest release.
         id: download-and-install-the-specified-xray-version-pass-latest-for-the-newest-release
-      - content: Self-update the panel to the latest version. The server restarts on
-          success. Bearer-token callers need admin or node-admin scope.
-        id: self-update-the-panel-to-the-latest-version-the-server-restarts-on-success-bearer-token-callers-need-admin-or-node-admin-scope
-      - content: Toggle the panel update channel between stable and the rolling
-          per-commit dev release. Only effective on dev builds.
-        id: toggle-the-panel-update-channel-between-stable-and-the-rolling-per-commit-dev-release-only-effective-on-dev-builds
+      - content: Update the panel to the latest stable fork release. The server restarts
+          on success. Bearer-token callers need admin or node-admin scope.
+        id: update-the-panel-to-the-latest-stable-fork-release-the-server-restarts-on-success-bearer-token-callers-need-admin-or-node-admin-scope
+      - content: Clear a legacy dev channel selection. Only stable updates are
+          supported.
+        id: clear-a-legacy-dev-channel-selection-only-stable-updates-are-supported
       - content: Refresh the default GeoIP / GeoSite data files. Use the /:fileName
           variant to update one file.
         id: refresh-the-default-geoip--geosite-data-files-use-the-filename-variant-to-update-one-file

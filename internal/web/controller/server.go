@@ -298,10 +298,7 @@ func (a *ServerController) installXray(c *gin.Context) {
 	jsonMsg(c, I18nWeb(c, "pages.index.xraySwitchVersionPopover"), err)
 }
 
-// updatePanel starts a panel self-update. With no "dev" form value it follows
-// this panel's own channel setting; an explicit "dev" (sent by the master node
-// updater) overrides it for this run. The response's runId identifies this
-// update for a later getUpdateStatus poll.
+// updatePanel starts a stable self-update and returns a run ID for polling.
 func (a *ServerController) updatePanel(c *gin.Context) {
 	var runID int64
 	var err error
@@ -352,7 +349,7 @@ func (a *ServerController) getUpdateStatus(c *gin.Context) {
 	jsonObj(c, a.panelService.GetUpdateStatus(), nil)
 }
 
-// setUpdateChannel toggles whether self-update tracks the rolling dev release.
+// setUpdateChannel accepts stable updates from older clients.
 func (a *ServerController) setUpdateChannel(c *gin.Context) {
 	dev, err := strconv.ParseBool(c.PostForm("dev"))
 	if err != nil {

@@ -1643,13 +1643,13 @@ func (s *SettingService) SetRestartXrayOnClientDisable(value bool) error {
 	return s.setBool("restartXrayOnClientDisable", value)
 }
 
-// GetDevChannelEnable reports whether the panel self-update tracks the rolling
-// per-commit dev release instead of the latest stable tag.
-func (s *SettingService) GetDevChannelEnable() (bool, error) {
-	return s.getBool("devChannelEnable")
-}
+var ErrStableUpdatesOnly = errors.New("this fork supports stable releases only")
 
+// SetDevChannelEnable allows legacy clients to clear the retired setting.
 func (s *SettingService) SetDevChannelEnable(value bool) error {
+	if value {
+		return ErrStableUpdatesOnly
+	}
 	return s.setBool("devChannelEnable", value)
 }
 
@@ -2469,7 +2469,7 @@ func (s *SettingService) GetDefaultSettings(host string) (any, error) {
 		"accessLogEnable":  func() (any, error) { return s.GetAccessLogEnable() },
 		"webDomain":        func() (any, error) { return s.GetWebDomain() },
 		"subDomain":        func() (any, error) { return s.GetSubDomain() },
-		"devChannelEnable": func() (any, error) { return s.GetDevChannelEnable() },
+		"devChannelEnable": func() (any, error) { return false, nil },
 		"isDevBuild":       func() (any, error) { return config.IsDevBuild(), nil },
 	}
 

@@ -892,10 +892,13 @@ type NodeUpdateResult struct {
 	Error string `json:"error,omitempty"`
 }
 
-// UpdatePanels triggers the official self-updater on each given node. Only
+// UpdatePanels triggers the stable self-updater on each given node. Only
 // enabled, online nodes are eligible — an offline node can't be reached, so it
 // is reported as skipped rather than silently dropped.
 func (s *NodeService) UpdatePanels(ids []int, dev bool) ([]NodeUpdateResult, error) {
+	if dev {
+		return nil, ErrStableUpdatesOnly
+	}
 	mgr := runtime.GetManager()
 	if mgr == nil {
 		return nil, fmt.Errorf("runtime manager unavailable")
@@ -919,7 +922,7 @@ func (s *NodeService) UpdatePanels(ids []int, dev bool) ([]NodeUpdateResult, err
 				break
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-			updErr := remote.UpdatePanel(ctx, dev)
+			updErr := remote.UpdatePanel(ctx)
 			cancel()
 			if updErr != nil {
 				res.Error = updErr.Error()

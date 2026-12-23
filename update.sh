@@ -520,7 +520,7 @@ require_repo_files() {
     for name in "$@"; do
         status=$("${curl_cmd[@]}" -sIL --retry 3 --connect-timeout 15 -o /dev/null -w '%{http_code}' "https://raw.githubusercontent.com/EgorMIX/3x-ui/${ref}/${name}")
         if [[ "${status}" != "200" ]]; then
-            _fail "ERROR: ${name} is not available for ${ref} (HTTP ${status}). Update to a release that ships it, or to 'dev-latest'. The current installation is untouched."
+            _fail "ERROR: ${name} is not available for ${ref} (HTTP ${status}). Update to a release that ships it. The current installation is untouched."
         fi
     done
 }
@@ -564,6 +564,24 @@ verify_release_checksum() {
     return 1
 }
 
+# Prefer the web redirect to avoid GitHub API rate limits on shared addresses.
+resolve_latest_tag() {
+    local url tag body
+    local prefix="https://github.com/EgorMIX/3x-ui/releases/tag/"
+    local stable='^v[0-9]+\.[0-9]+\.[0-9]+-oidc\.[1-9][0-9]*$'
+    if url=$("$@" -fsSI --connect-timeout 5 --max-time 10 -o /dev/null -w '%{redirect_url}' "https://github.com/EgorMIX/3x-ui/releases/latest" 2>/dev/null); then
+        tag=${url#"$prefix"}
+        if [[ "$url" == "$prefix$tag" && "$tag" =~ $stable ]]; then
+            printf '%s\n' "$tag"
+            return 0
+        fi
+    fi
+    body=$("$@" -fsS --retry 2 --retry-delay 2 --connect-timeout 10 --max-time 30 "https://api.github.com/repos/EgorMIX/3x-ui/releases/latest" 2>/dev/null) || return 1
+    tag=$(printf '%s\n' "$body" | sed -nE 's/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p')
+    [[ "$tag" =~ $stable ]] || return 1
+    printf '%s\n' "$tag"
+}
+
 update_x-ui() {
     local parent_dir
     parent_dir="$(dirname "${xui_folder}")"
@@ -578,26 +596,22 @@ update_x-ui() {
 
     echo -e "${green}Downloading new x-ui version...${plain}"
 
-    # XUI_UPDATE_TAG lets the panel target a specific release tag (e.g. the
-    # rolling dev-latest pre-release). Empty keeps the default latest-stable flow.
+    if [[ "${XUI_UPDATE_TAG:-}" == dev || "${XUI_UPDATE_TAG:-}" == dev-latest ]]; then
+        _fail "ERROR: Stable releases only. This fork does not publish dev builds."
+    fi
     local requested_tag="latest"
     if [[ -n "${XUI_UPDATE_TAG:-}" ]]; then
         tag_version="${XUI_UPDATE_TAG}"
         requested_tag="${XUI_UPDATE_TAG}"
         echo -e "${green}Using update tag: ${tag_version}${plain}"
     else
-        tag_version=$("${curl_cmd[@]}" -Ls "https://api.github.com/repos/EgorMIX/3x-ui/releases/latest" 2> /dev/null | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/')
+        tag_version=$(resolve_latest_tag "${curl_cmd[@]}") || tag_version=""
         if [[ -z "$tag_version" ]]; then
             _fail "ERROR: Failed to fetch x-ui version, it may be due to GitHub API restrictions, please try it later"
         fi
     fi
     echo -e "Got x-ui latest version: ${tag_version}, beginning the installation..."
-    # x-ui.rc and the unit files must come from the binary's own release; only the
-    # rolling dev build tracks main. x-ui.sh ships in the archive and needs no GitHub check.
     script_ref="${tag_version}"
-    if [[ "${tag_version}" == "dev-latest" ]]; then
-        script_ref="main"
-    fi
     # The unit files are only fetched when the release tarball lacks them, so
     # they are checked at that point instead of here.
     [[ $release == "alpine" ]] && require_repo_files "${script_ref}" "x-ui.rc"

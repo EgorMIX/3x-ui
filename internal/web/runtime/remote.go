@@ -1599,18 +1599,13 @@ func (r *Remote) RestartPanel(ctx context.Context) error {
 	return err
 }
 
-// UpdatePanel asks the node to run its own official self-updater (update.sh)
-// and restart onto the latest release. The node returns as soon as the job is
-// launched; the new version surfaces on the next heartbeat. When dev is true the
-// node is moved to the rolling dev channel instead of the latest stable release.
-func (r *Remote) UpdatePanel(ctx context.Context, dev bool) error {
+// UpdatePanel explicitly selects stable so older nodes cannot fall back to a saved dev choice.
+func (r *Remote) UpdatePanel(ctx context.Context) error {
 	var body any
-	if dev {
-		if r.nodeSupportsProtobuf() {
-			body = &nodepb.UpdatePanelRequest{Dev: ptrBool(true)}
-		} else {
-			body = url.Values{"dev": {"true"}}
-		}
+	if r.nodeSupportsProtobuf() {
+		body = &nodepb.UpdatePanelRequest{Dev: ptrBool(false)}
+	} else {
+		body = url.Values{"dev": {"false"}}
 	}
 	_, err := r.do(ctx, http.MethodPost, "panel/api/server/updatePanel", body)
 	return err

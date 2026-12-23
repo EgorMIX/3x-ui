@@ -1056,7 +1056,8 @@ export const sections: readonly Section[] = [
       {
         method: 'GET',
         path: '/panel/api/server/getPanelUpdateInfo',
-        summary: 'Check whether a newer 3x-ui release is available on GitHub.',
+        summary:
+          'Check the latest stable fork release on GitHub. A failed check returns success=false.',
       },
       {
         method: 'GET',
@@ -1180,13 +1181,13 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/server/updatePanel',
         summary:
-          'Self-update the panel to the latest version. The server restarts on success. Bearer-token callers need admin or node-admin scope.',
+          'Update the panel to the latest stable fork release. The server restarts on success. Bearer-token callers need admin or node-admin scope.',
         params: [
           {
             name: 'dev',
             in: 'body (form)',
             type: 'boolean',
-            desc: "Override this run's channel. Omit to use the panel's configured channel.",
+            desc: 'Omit or pass false for stable updates. This fork rejects true.',
             optional: true,
           },
         ],
@@ -1195,17 +1196,16 @@ export const sections: readonly Section[] = [
       {
         method: 'POST',
         path: '/panel/api/server/setUpdateChannel',
-        summary:
-          'Toggle the panel update channel between stable and the rolling per-commit dev release. Only effective on dev builds.',
+        summary: 'Clear a legacy dev channel selection. Only stable updates are supported.',
         params: [
           {
             name: 'dev',
             in: 'body (form)',
             type: 'boolean',
-            desc: 'true = dev channel, false = stable.',
+            desc: 'Send false to clear the old setting. Sending true fails.',
           },
         ],
-        body: 'dev=true',
+        body: 'dev=false',
       },
       {
         method: 'POST',
@@ -2966,7 +2966,7 @@ export const sections: readonly Section[] = [
         method: 'POST',
         path: '/panel/api/nodes/updatePanel',
         summary:
-          'Trigger the official panel self-updater on each given node (downloads the latest release and restarts). Only enabled, online nodes are updated; offline/disabled ones are reported as skipped. Set "dev": true to move the nodes to the rolling per-commit dev channel instead of the latest stable release. Returns a per-node result list.',
+          'Update enabled, online nodes to their latest stable release and restart them. Omit dev or pass false. Sending true fails before contacting nodes. Results list skipped nodes and errors.',
         body: '{\n  "ids": [1, 2, 3],\n  "dev": false\n}',
         response:
           '{\n  "success": true,\n  "obj": [\n    { "id": 1, "name": "de-1", "ok": true },\n    { "id": 2, "name": "fr-1", "ok": false, "error": "node is offline" }\n  ]\n}',

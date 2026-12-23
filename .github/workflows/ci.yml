@@ -10,6 +10,10 @@ on:
       - ".nvmrc"
       - "Makefile"
       - "install.sh"
+      - "update.sh"
+      - "scripts/build-sidecars.sh"
+      - "scripts/mtg/**"
+      - ".github/workflows/release.yml"
       - "deploy/test/installer-panel-port.sh"
       - ".github/workflows/ci.yml"
       - "x-ui.sh"
@@ -31,6 +35,10 @@ on:
       - ".nvmrc"
       - "Makefile"
       - "install.sh"
+      - "update.sh"
+      - "scripts/build-sidecars.sh"
+      - "scripts/mtg/**"
+      - ".github/workflows/release.yml"
       - "deploy/test/installer-panel-port.sh"
       - ".github/workflows/ci.yml"
       - "x-ui.sh"
@@ -772,9 +780,11 @@ jobs:
       - name: Stub internal/web/dist for go:embed
         run: mkdir -p internal/web/dist && touch internal/web/dist/.gitkeep
       - name: Install govulncheck
-        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
       - name: Run govulncheck
         run: govulncheck ./...
+      - name: Verify the bundled Linux executables
+        run: bash scripts/build-sidecars.sh linux amd64 "$RUNNER_TEMP/sidecars"
 
   # Keep each package intact so shuffle still covers all tests in the package.
   race-shards:

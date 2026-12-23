@@ -178,6 +178,7 @@ func TestUpdateStagesArchiveAndEnforcesChecksumPolicy(t *testing.T) {
 		scriptFunction(t, "update.sh", "verify_release_checksum") +
 		scriptFunction(t, "update.sh", "_report_update_exit") +
 		scriptFunction(t, "update.sh", "_write_update_status") +
+		scriptFunction(t, "update.sh", "resolve_latest_tag") +
 		strings.NewReplacer(
 			"/etc/init.d/x-ui", "$TEST_ROOT/init.d/x-ui",
 			"/usr/bin/x-ui", "$TEST_ROOT/bin/x-ui",
@@ -260,9 +261,9 @@ func TestUpdateStagesArchiveAndEnforcesChecksumPolicy(t *testing.T) {
 			wantMsg: "pre-v3.8.0", wantStopped: true,
 		},
 		{
-			name: "rolling release with valid checksum updates",
+			name: "dev-latest refused before stopping the panel",
 			tag:  "dev-latest", mode: "rolling",
-			wantMsg: "Checksum verified:", wantStopped: true,
+			wantFail: true, wantMsg: "Stable releases only", wantOldBin: true,
 		},
 		{
 			name: "staged update replaces a running external executable",
@@ -427,7 +428,7 @@ systemctl() { printf 'systemctl %s\n' "$*" >> "$TEST_ROOT/events"; }
 fake_curl() {
     case "$*" in
         *releases/latest*)
-            printf '{"tag_name": "v3.8.0"}\n' ;;
+            printf '{"tag_name": "v3.13.0-oidc.2"}\n' ;;
         *.sha256)
             if [[ "$TEST_MODE" == sha_404 ]]; then
                 printf 404
@@ -715,7 +716,7 @@ func TestInstallStagesArchiveBeforeRemovingExisting(t *testing.T) {
 		{name: "failed custom restore retains the custom backup", mode: "restore_failure", wantMsg: "backup retained at", wantBackup: true},
 		{name: "failed backup enumeration retains the custom backup", mode: "find_failure", wantMsg: "backup retained at", wantBackup: true},
 		{name: "legacy archive need not bundle the separately downloaded CLI", mode: "legacy", wantMsg: "pre-v3.8.0", wantStart: true},
-		{name: "rolling release with valid checksum installs", mode: "rolling", wantMsg: "Checksum verified:", wantStart: true},
+		{name: "dev refused before installation", mode: "rolling", wantMsg: "Stable releases only", preStop: true},
 		{name: "linked bin directory custom files are preserved", mode: "linked_bin", wantMsg: "Restored custom file", wantStart: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -860,7 +861,7 @@ esac
 			cmd.Dir = dir
 			cmd.Env = append(filterEnv(os.Environ(), "XUI_", "TEST_"), "TEST_ROOT="+dir, "TEST_MODE="+tc.mode)
 			out, err := runStagingScript(t, cmd, dir, tc.mode == "interrupted")
-			if (err == nil) != (tc.mode == "legacy" || tc.mode == "linked_bin" || tc.mode == "rolling") || !strings.Contains(string(out), tc.wantMsg) {
+			if (err == nil) != (tc.mode == "legacy" || tc.mode == "linked_bin") || !strings.Contains(string(out), tc.wantMsg) {
 				t.Fatalf("unexpected result, want message %q, got err=%v\n%s", tc.wantMsg, err, out)
 			}
 			if tc.mode == "interrupted" {
@@ -1009,4 +1010,39 @@ func filterEnv(env []string, prefixes ...string) []string {
 		}
 	}
 	return out
+}
+
+func TestForkLatestReleaseResolution(t *testing.T) {
+	bash := requireBash(t)
+	const prefix = "https://github.com/EgorMIX/3x-ui/releases/tag/"
+	for _, tc := range []struct{ name, location, api, want string }{
+		{"redirect despite API rate limit", prefix + "v3.13.0-oidc.2", "", "v3.13.0-oidc.2"},
+		{"fallback after failed HEAD", "", "v3.13.0-oidc.3", "v3.13.0-oidc.3"},
+		{"wrong repository", "https://github.com/other/3x-ui/releases/tag/v4.0.0-oidc.1", "v3.13.0-oidc.2", "v3.13.0-oidc.2"},
+		{"unsupported channel", prefix + "dev-latest", "dev-latest", ""},
+		{"unverified latest release", "", "", ""},
+	} {
+		for _, file := range []string{"install.sh", "update.sh"} {
+			t.Run(file+"/"+tc.name, func(t *testing.T) {
+				driver := scriptFunction(t, file, "resolve_latest_tag") + `
+curl() {
+  case "$*" in
+   *api.github.com*) [[ -n "$TEST_API" ]] || return 22
+     printf '{"id":123,"tag_name":"%s","other":"ignored"}\n' "$TEST_API" ;;
+   *github.com/EgorMIX/3x-ui/releases/latest*) [[ -n "$TEST_LOCATION" ]] || return 22
+     printf '%s' "$TEST_LOCATION" ;;
+   *) exit 99 ;;
+  esac
+}
+resolve_latest_tag curl
+`
+				cmd := exec.CommandContext(t.Context(), bash, "-c", driver)
+				cmd.Env = append(filterEnv(os.Environ(), "TEST_"), "TEST_API="+tc.api, "TEST_LOCATION="+tc.location)
+				out, err := cmd.CombinedOutput()
+				if strings.TrimSpace(string(out)) != tc.want || (err == nil) != (tc.want != "") {
+					t.Fatalf("got %q err=%v, want %q", out, err, tc.want)
+				}
+			})
+		}
+	}
 }

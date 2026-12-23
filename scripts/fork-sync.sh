@@ -15,10 +15,7 @@ git fetch --quiet upstream "refs/tags/${tag}:refs/tags/${tag}"
 git merge --no-commit --no-ff "${tag}" || true
 
 take_upstream=(
-    install.sh update.sh x-ui.sh
-    internal/web/service/panel/panel.go
     frontend/src/layouts/AppSidebar.tsx
-    .github/workflows/release.yml
     internal/config/version
     docs/public/openapi.json
     frontend/public/openapi.json
@@ -26,17 +23,23 @@ take_upstream=(
 for f in "${take_upstream[@]}"; do
     if git ls-files --unmerged -- "$f" | grep -q .; then
         git checkout --theirs -- "$f"
+        git add -- "$f"
     fi
 done
 while read -r f; do
     git checkout --theirs -- "$f"
+    git add -- "$f"
 done < <(git diff --name-only --diff-filter=U -- frontend/src/generated)
 
 bash scripts/fork-brand.sh
 printf '%s-oidc.1' "${tag#v}" > internal/config/version
-git add -A .github/workflows install.sh update.sh x-ui.sh internal/config/version \
-    internal/web/service/panel/panel.go frontend/src/layouts/AppSidebar.tsx \
-    docs/public/openapi.json frontend/public/openapi.json frontend/src/generated
+# Preserve conflicts in the fork's update handlers and release workflows.
+while IFS= read -r -d '' file; do
+    if [[ -z "$(git ls-files --unmerged -- "$file")" ]]; then
+        git add -A -- "$file"
+    fi
+done < <(git diff --name-only -z --diff-filter=MD -- .github/workflows install.sh update.sh x-ui.sh \
+    internal/config/version internal/web/service/panel/panel.go frontend/src/layouts/AppSidebar.tsx)
 
 # Stage the branded deletion only when this path exists in the index.
 if git ls-files --error-unmatch bot_context_test.go > /dev/null 2>&1; then

@@ -2286,19 +2286,22 @@ _install_xui_service_unit() {
     return 0
 }
 
-# resolve_latest_tag prints the latest stable release tag. It prefers the web
-# releases/latest redirect, which is not subject to the unauthenticated API's
-# 60 req/h-per-IP limit that trips shared CI/CGNAT addresses (the install then
-# fails with "Failed to fetch x-ui version"), and falls back to the API.
+# Prefer the web redirect to avoid GitHub API rate limits on shared addresses.
 resolve_latest_tag() {
-    local url tag
-    url=$(curl -sSLI -o /dev/null -w '%{url_effective}' --retry 5 --retry-delay 3 --connect-timeout 15 --max-time 60 "https://github.com/EgorMIX/3x-ui/releases/latest" 2>/dev/null)
-    tag=${url##*/tag/}
-    if [[ "$tag" != "$url" && -n "$tag" && "$tag" != "latest" ]]; then
-        echo "$tag"
-        return 0
+    local url tag body
+    local prefix="https://github.com/EgorMIX/3x-ui/releases/tag/"
+    local stable='^v[0-9]+\.[0-9]+\.[0-9]+-oidc\.[1-9][0-9]*$'
+    if url=$("$@" -fsSI --connect-timeout 5 --max-time 10 -o /dev/null -w '%{redirect_url}' "https://github.com/EgorMIX/3x-ui/releases/latest" 2>/dev/null); then
+        tag=${url#"$prefix"}
+        if [[ "$url" == "$prefix$tag" && "$tag" =~ $stable ]]; then
+            printf '%s\n' "$tag"
+            return 0
+        fi
     fi
-    curl -Ls --retry 5 --retry-delay 3 --connect-timeout 15 --max-time 60 "https://api.github.com/repos/EgorMIX/3x-ui/releases/latest" | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/'
+    body=$("$@" -fsS --retry 2 --retry-delay 2 --connect-timeout 10 --max-time 30 "https://api.github.com/repos/EgorMIX/3x-ui/releases/latest" 2>/dev/null) || return 1
+    tag=$(printf '%s\n' "$body" | sed -nE 's/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p')
+    [[ "$tag" =~ $stable ]] || return 1
+    printf '%s\n' "$tag"
 }
 
 # Legacy pinned releases may genuinely lack a checksum. Bound the numeric
@@ -2435,7 +2438,7 @@ install_x-ui() {
 
     # Download resources
     if [ $# == 0 ]; then
-        tag_version=$(resolve_latest_tag)
+        tag_version=$(resolve_latest_tag curl) || tag_version=""
         if [[ -z "$tag_version" ]]; then
             echo -e "${red}Failed to fetch x-ui version, it may be due to GitHub API restrictions, please try it later${plain}"
             exit 1
@@ -2454,20 +2457,16 @@ install_x-ui() {
         verify_release_checksum "https://github.com/EgorMIX/3x-ui/releases/download/${tag_version}/x-ui-linux-$(arch).tar.gz" "${archive}" "latest" || exit 1
     else
         tag_version=$1
-        # The rolling dev channel ships under a fixed, non-semver tag that is
-        # force-moved to the latest main commit on every push. Accept `dev` as a
-        # convenient alias and skip the numeric floor check for it.
         if [[ "$tag_version" == "dev" || "$tag_version" == "dev-latest" ]]; then
-            tag_version="dev-latest"
-            echo -e "${yellow}Installing the rolling dev build (tag: dev-latest). This is a per-commit pre-release, not a stable version.${plain}"
-        else
-            tag_version_numeric=${tag_version#v}
-            min_version="2.3.5"
+            echo -e "${red}Stable releases only. This fork does not publish dev builds.${plain}"
+            exit 1
+        fi
+        tag_version_numeric=${tag_version#v}
+        min_version="2.3.5"
 
-            if [[ "$(printf '%s\n' "$min_version" "$tag_version_numeric" | sort -V | head -n1)" != "$min_version" ]]; then
-                echo -e "${red}Please use a newer version (at least v2.3.5). Exiting installation.${plain}"
-                exit 1
-            fi
+        if [[ "$(printf '%s\n' "$min_version" "$tag_version_numeric" | sort -V | head -n1)" != "$min_version" ]]; then
+            echo -e "${red}Please use a newer version (at least v2.3.5). Exiting installation.${plain}"
+            exit 1
         fi
 
         url="https://github.com/EgorMIX/3x-ui/releases/download/${tag_version}/x-ui-linux-$(arch).tar.gz"
@@ -2484,12 +2483,7 @@ install_x-ui() {
         fi
         verify_release_checksum "${url}" "${archive}" "${tag_version}" || exit 1
     fi
-    # x-ui.sh, x-ui.rc and the unit files must come from the same release as
-    # the binary; only the rolling dev build tracks main.
     local script_ref="${tag_version}"
-    if [[ "${tag_version}" == "dev-latest" ]]; then
-        script_ref="main"
-    fi
     # The unit files are only fetched when the release tarball lacks them, so
     # they are checked at that point instead of here.
     local required_files=("x-ui.sh")
