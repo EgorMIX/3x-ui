@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Merges an upstream 3x-ui release into the fork.
-#   scripts/fork-sync.sh v3.12.0
+#   scripts/fork-sync.sh v3.13.0
 # Files that differ from upstream only by branding are taken from upstream and
 # re-branded; generated files are taken from upstream and rebuilt by the caller.
 # Real conflicts stay in the tree for manual resolution. Nothing is committed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-tag=${1:?usage: scripts/fork-sync.sh <upstream tag, e.g. v3.12.0>}
+tag=${1:?usage: scripts/fork-sync.sh <upstream tag, e.g. v3.13.0>}
 [[ -z "$(git status --porcelain)" ]] || { echo "working tree is not clean" >&2; exit 1; }
 
 git remote get-url upstream > /dev/null 2>&1 || git remote add upstream https://github.com/MHSanaei/3x-ui.git

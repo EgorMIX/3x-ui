@@ -179,6 +179,8 @@ The complete list is on the [environment variables reference](https://docs.sanae
 
 Set `XUI_OAUTH_ISSUER` **and** `XUI_OAUTH_CLIENT_ID` to enable single sign-on through any OpenID Connect provider (Keycloak, Authentik, Authelia, Google, Azure AD, Okta, …). A group claim in the ID token maps the caller to a tier: members of the admin group get the full panel, while members of a user group are auto-provisioned a client and get a self-service cabinet showing only their own connection (links, QR, traffic). A background job (~every 5 min) also attaches existing users to inbounds added after they logged in, so a new matching inbound reaches them without a re-login.
 
+After SSO, admins return to the panel page they opened. With a device limit, the cabinet shows the subscription URL and usage. It lists only the configurations that the administrator has enabled for manual import.
+
 | Variable | Description | Default |
 | --- | --- | --- |
 | `XUI_OAUTH_ISSUER` | OIDC issuer URL (discovery). Set together with the client id to enable SSO | — |
@@ -211,7 +213,7 @@ Contributions are welcome. Please read the [Contributing Guide](/CONTRIBUTING.md
 
 ## Acknowledgment
 
-- [Iran v2ray rules](https://github.com/chocolate4u/Iran-v2ray-rules) (License: **GPL-3.0**): _Enhanced v2ray/xray and v2ray/xray-clients routing rules with built-in Iranian domains and a focus on security and adblocking._
+- [Iran v2ray rules](https://github.com/FDeghy/Iran-v2ray-rules) (License: **GPL-3.0**): _Enhanced v2ray/xray and v2ray/xray-clients routing rules with built-in Iranian domains and a focus on security and adblocking._
 - [Russia v2ray rules](https://github.com/runetfreedom/russia-v2ray-rules-dat) (License: **GPL-3.0**): _This repository contains automatically updated V2Ray routing rules based on data on blocked domains and addresses in Russia._
 
 ## Community Tools
@@ -221,6 +223,7 @@ Tools and integrations built by the community around 3x-ui.
 - [terraform-provider-3x-ui](https://github.com/batonogov/terraform-provider-threexui) (License: **MIT**): _Manage inbounds, clients, panel settings, and Xray configuration as code with Terraform / OpenTofu._
 - [3X-UI Manager](https://github.com/yukh975/3X-UI-Manager) (License: **MIT**): _Native Android client for 3x-ui — dashboard, inbounds, clients with QR sharing, nodes and multi-panel management. Available on F-Droid._
 - [3x-ui-exporter](https://github.com/nike38rus/3x-ui-exporter) (License: **MIT**): _Lightweight Prometheus exporter and Grafana dashboard for 3x-ui and Xray Core — real-time traffic throughput, active clients, open sockets, balancers, and latency health._
+- [xui-rs](https://github.com/LineGM/xui-rs) (License: **Unlicense**): _Typed async Rust SDK for managing clients and inbounds, with support for WebSocket events._
 
 ## Support project
 

@@ -179,6 +179,8 @@ La lista completa está en la [referencia de variables de entorno](https://docs.
 
 Defina `XUI_OAUTH_ISSUER` **y** `XUI_OAUTH_CLIENT_ID` para habilitar el inicio de sesión único a través de cualquier proveedor OpenID Connect (Keycloak, Authentik, Authelia, Google, Azure AD, Okta, …). Un claim de grupo en el ID token asigna al usuario a un nivel: los miembros del grupo de administradores obtienen el panel completo, mientras que los miembros de un grupo de usuarios reciben un cliente aprovisionado automáticamente y un panel de autoservicio que muestra solo su propia conexión (enlaces, QR, tráfico).
 
+Tras iniciar sesión con SSO, los administradores vuelven a la página del panel que habían abierto. Si hay un límite de dispositivos, el área personal muestra la URL de suscripción, el consumo y solo las configuraciones que el administrador haya habilitado para la importación manual.
+
 | Variable | Descripción | Predeterminado |
 | --- | --- | --- |
 | `XUI_OAUTH_ISSUER` | URL del proveedor OIDC (discovery). Defínala junto al client id para habilitar SSO | — |
@@ -211,7 +213,7 @@ Las contribuciones son bienvenidas. Por favor, lee la [Guía de contribución](/
 
 ## Reconocimientos
 
-- [Iran v2ray rules](https://github.com/chocolate4u/Iran-v2ray-rules) (Licencia: **GPL-3.0**): _Reglas de enrutamiento mejoradas para v2ray/xray y v2ray/xray-clients con dominios iraníes incorporados y un enfoque en seguridad y bloqueo de anuncios._
+- [Iran v2ray rules](https://github.com/FDeghy/Iran-v2ray-rules) (Licencia: **GPL-3.0**): _Reglas de enrutamiento mejoradas para v2ray/xray y v2ray/xray-clients con dominios iraníes incorporados y un enfoque en seguridad y bloqueo de anuncios._
 - [Russia v2ray rules](https://github.com/runetfreedom/russia-v2ray-rules-dat) (Licencia: **GPL-3.0**): _Este repositorio contiene reglas de enrutamiento V2Ray actualizadas automáticamente basadas en datos de dominios y direcciones bloqueadas en Rusia._
 
 ## Herramientas de la Comunidad
@@ -221,6 +223,7 @@ Herramientas e integraciones construidas por la comunidad alrededor de 3x-ui.
 - [terraform-provider-3x-ui](https://github.com/batonogov/terraform-provider-threexui) (Licencia: **MIT**): _Gestiona inbounds, clientes, configuración del panel y configuración de Xray como código con Terraform / OpenTofu._
 - [3X-UI Manager](https://github.com/yukh975/3X-UI-Manager) (Licencia: **MIT**): _Cliente nativo de Android para 3x-ui — panel de control, inbounds, clientes con compartición por QR, nodos y gestión de múltiples paneles. Disponible en F-Droid._
 - [3x-ui-exporter](https://github.com/nike38rus/3x-ui-exporter) (Licencia: **MIT**): _Exportador ligero de Prometheus y panel de Grafana para 3x-ui y Xray Core — tráfico en tiempo real, clientes activos, sockets abiertos, balanceadores y estado de latencia._
+- [xui-rs](https://github.com/LineGM/xui-rs) (Licencia: **Unlicense**): _SDK asíncrono y tipado para Rust que permite gestionar clientes e inbounds y recibir eventos por WebSocket._
 
 ## Apoyar el Proyecto
 

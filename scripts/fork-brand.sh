@@ -15,6 +15,9 @@ sed -i -E "s#/MHSanaei/3x-ui#/${repo}#g" \
 sed -i -E "s#raw\.githubusercontent\.com/mhsanaei/3x-ui/master/#raw.githubusercontent.com/${repo}/main/#g; s#raw\.githubusercontent\.com/mhsanaei/3x-ui/#raw.githubusercontent.com/${repo}/#g" \
     install.sh update.sh x-ui.sh
 
+# The menu follows the installed release, including a fork's -oidc.N suffix.
+sed -i '/^installed_script_url() {/,/^}/s/+\$ \]\]/+(-oidc\\.[0-9]+)?$ ]]/' x-ui.sh
+
 # Releases come from version tags only, so a push to main ships nothing.
 sed -i '1,20{/^    branches:$/d;/^      - main$/d}' .github/workflows/release.yml
 # The Windows version resource takes numbers only, not the -oidc.N suffix.

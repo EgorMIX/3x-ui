@@ -45,14 +45,14 @@ _openapi:
     - depth: 2
       title: 'OIDC redirect target: validates state, exchanges the code, verifies the
         ID token, maps the caller to a role via group claims, and opens a
-        session. Admins land in the panel; user-tier callers are provisioned a
-        client and sent to their cabinet.'
-      url: '#oidc-redirect-target-validates-state-exchanges-the-code-verifies-the-id-token-maps-the-caller-to-a-role-via-group-claims-and-opens-a-session-admins-land-in-the-panel-user-tier-callers-are-provisioned-a-client-and-sent-to-their-cabinet'
+        session. Admins return to the requested panel page. User-tier callers
+        receive a client and go to their cabinet.'
+      url: '#oidc-redirect-target-validates-state-exchanges-the-code-verifies-the-id-token-maps-the-caller-to-a-role-via-group-claims-and-opens-a-session-admins-return-to-the-requested-panel-page-user-tier-callers-receive-a-client-and-go-to-their-cabinet'
     - depth: 2
-      title: "Self-service cabinet feed: returns the user-tier caller's subscription
-        URL, share links and traffic, keyed by the client subId bound to their
-        session."
-      url: '#self-service-cabinet-feed-returns-the-user-tier-callers-subscription-url-share-links-and-traffic-keyed-by-the-client-subid-bound-to-their-session'
+      title: Returns the signed-in user's subscription URL, permitted share links and
+        traffic. With a device limit, only explicitly enabled manual imports
+        appear in the link list.
+      url: '#returns-the-signed-in-users-subscription-url-permitted-share-links-and-traffic-with-a-device-limit-only-explicitly-enabled-manual-imports-appear-in-the-link-list'
   structuredData:
     headings:
       - content: Authenticate with username + password and receive a session cookie.
@@ -84,13 +84,13 @@ _openapi:
         id: starts-the-oidc-authorization-code--pkce-flow-stores-per-login-statenonceverifier-on-the-session-and-redirects-the-browser-to-the-identity-provider
       - content: 'OIDC redirect target: validates state, exchanges the code, verifies
           the ID token, maps the caller to a role via group claims, and opens a
-          session. Admins land in the panel; user-tier callers are provisioned a
-          client and sent to their cabinet.'
-        id: oidc-redirect-target-validates-state-exchanges-the-code-verifies-the-id-token-maps-the-caller-to-a-role-via-group-claims-and-opens-a-session-admins-land-in-the-panel-user-tier-callers-are-provisioned-a-client-and-sent-to-their-cabinet
-      - content: "Self-service cabinet feed: returns the user-tier caller's subscription
-          URL, share links and traffic, keyed by the client subId bound to their
-          session."
-        id: self-service-cabinet-feed-returns-the-user-tier-callers-subscription-url-share-links-and-traffic-keyed-by-the-client-subid-bound-to-their-session
+          session. Admins return to the requested panel page. User-tier callers
+          receive a client and go to their cabinet.'
+        id: oidc-redirect-target-validates-state-exchanges-the-code-verifies-the-id-token-maps-the-caller-to-a-role-via-group-claims-and-opens-a-session-admins-return-to-the-requested-panel-page-user-tier-callers-receive-a-client-and-go-to-their-cabinet
+      - content: Returns the signed-in user's subscription URL, permitted share links
+          and traffic. With a device limit, only explicitly enabled manual
+          imports appear in the link list.
+        id: returns-the-signed-in-users-subscription-url-permitted-share-links-and-traffic-with-a-device-limit-only-explicitly-enabled-manual-imports-appear-in-the-link-list
     contents: []
 ---
 

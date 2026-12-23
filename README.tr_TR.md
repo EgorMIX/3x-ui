@@ -179,6 +179,8 @@ Tam liste [ortam değişkenleri referansında](https://docs.sanaei.dev/docs/refe
 
 Herhangi bir OpenID Connect sağlayıcısı (Keycloak, Authentik, Authelia, Google, Azure AD, Okta, …) üzerinden tek oturum açmayı etkinleştirmek için `XUI_OAUTH_ISSUER` **ve** `XUI_OAUTH_CLIENT_ID` değerlerini ayarlayın. ID token içindeki bir grup talebi (group claim) kullanıcıyı bir katmana eşler: yönetici grubunun üyeleri tam panele erişir; kullanıcı grubunun üyelerine ise otomatik olarak bir istemci oluşturulur ve yalnızca kendi bağlantısını (bağlantılar, QR, trafik) gösteren bir self-servis paneli verilir.
 
+SSO ile giriş yapan yöneticiler daha önce açtıkları panel sayfasına döner. Cihaz sınırı varsa kullanıcı sayfasında abonelik adresi, kullanım bilgileri ve yalnızca yöneticinin elle içe aktarmaya izin verdiği yapılandırmalar görünür.
+
 | Değişken | Açıklama | Varsayılan |
 | --- | --- | --- |
 | `XUI_OAUTH_ISSUER` | OIDC sağlayıcı URL'si (discovery). SSO'yu etkinleştirmek için client id ile birlikte ayarlayın | — |
@@ -211,7 +213,7 @@ Katkılarınızı her zaman bekliyoruz. Bir sorun (issue) açmadan veya pull req
 
 ## Teşekkür & Atıf
 
-- [Iran v2ray rules](https://github.com/chocolate4u/Iran-v2ray-rules) (Lisans: **GPL-3.0**): _Geliştirilmiş v2ray/xray ve v2ray/xray-clients yönlendirme (routing) kuralları; yerleşik İran alan adları ile güvenlik ve reklam engelleme odaklıdır._
+- [Iran v2ray rules](https://github.com/FDeghy/Iran-v2ray-rules) (Lisans: **GPL-3.0**): _Geliştirilmiş v2ray/xray ve v2ray/xray-clients yönlendirme (routing) kuralları; yerleşik İran alan adları ile güvenlik ve reklam engelleme odaklıdır._
 - [Russia v2ray rules](https://github.com/runetfreedom/russia-v2ray-rules-dat) (Lisans: **GPL-3.0**): _Bu depo, Rusya'daki engellenen alan adları ve adreslere dayalı otomatik olarak güncellenen V2Ray yönlendirme kurallarını içerir._
 
 ## Topluluk Araçları
@@ -221,6 +223,7 @@ Katkılarınızı her zaman bekliyoruz. Bir sorun (issue) açmadan veya pull req
 - [terraform-provider-3x-ui](https://github.com/batonogov/terraform-provider-threexui) (Lisans: **MIT**): _Gelen bağlantılarnı, kullanıcıları, panel ayarlarını ve Xray yapılandırmasını Terraform / OpenTofu ile kod olarak (as code) yönetin._
 - [3X-UI Manager](https://github.com/yukh975/3X-UI-Manager) (Lisans: **MIT**): _3x-ui için yerel Android istemcisi — kontrol paneli, gelen bağlantılar, QR ile paylaşımlı kullanıcılar, düğümler ve çoklu panel yönetimi. F-Droid'de mevcut._
 - [3x-ui-exporter](https://github.com/nike38rus/3x-ui-exporter) (Lisans: **MIT**): _3x-ui ve Xray Core için hafif Prometheus dışa aktarıcısı ve Grafana panosu — gerçek zamanlı trafik hızı, aktif kullanıcılar, açık soketler, dengeleyiciler ve gecikme durumu._
+- [xui-rs](https://github.com/LineGM/xui-rs) (Lisans: **Unlicense**): _Kullanıcıları ve gelen bağlantıları yönetmek ve WebSocket üzerinden olayları almak için statik tipli, asenkron Rust SDK’sı._
 
 ## Projeyi Destekleyin
 

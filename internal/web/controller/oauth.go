@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"net/http"
+	"slices"
 	"strings"
 	"text/template"
 	"time"
@@ -27,6 +28,19 @@ func (a *IndexController) getOAuthEnable(c *gin.Context) {
 	jsonObj(c, a.settingService.OAuthEnabledEffective(), nil)
 }
 
+// Bind only known panel pages to the signed login flow. Reserve cookie space for PKCE.
+func oauthPanelReturn(raw string) string {
+	if len(raw) > 1024 || strings.ContainsAny(raw, "\r\n\t\\") {
+		return "/"
+	}
+	page, _, _ := strings.Cut(raw, "#")
+	page, _, _ = strings.Cut(page, "?")
+	if !slices.Contains(panelPages, page) {
+		return "/"
+	}
+	return raw
+}
+
 // oauthLogin starts the OIDC Authorization-Code + PKCE flow: it mints per-login
 // state/nonce/verifier, stores them on the session, and redirects to the IdP.
 func (a *IndexController) oauthLogin(c *gin.Context) {
@@ -46,7 +60,7 @@ func (a *IndexController) oauthLogin(c *gin.Context) {
 		a.redirectLoginError(c)
 		return
 	}
-	if err := session.SetOAuthFlow(c, fs.State, fs.Nonce, fs.Verifier); err != nil {
+	if err := session.SetOAuthFlow(c, fs.State, fs.Nonce, fs.Verifier, oauthPanelReturn(c.Query("returnTo"))); err != nil {
 		logger.Warning("oauth: unable to store flow state:", err)
 		a.redirectLoginError(c)
 		return
@@ -62,7 +76,7 @@ func (a *IndexController) oauthCallback(c *gin.Context) {
 		c.Redirect(http.StatusTemporaryRedirect, c.GetString("base_path"))
 		return
 	}
-	wantState, nonce, verifier := session.GetOAuthFlow(c)
+	wantState, nonce, verifier, page := session.GetOAuthFlow(c)
 	_ = session.ClearOAuthFlow(c)
 
 	if errParam := c.Query("error"); errParam != "" {
@@ -104,7 +118,7 @@ func (a *IndexController) oauthCallback(c *gin.Context) {
 
 	switch role {
 	case session.RoleAdmin:
-		a.oauthLoginAdmin(c, identity, cfg, remoteIP, timeStr)
+		a.oauthLoginAdmin(c, identity, cfg, remoteIP, timeStr, page)
 	case session.RoleUser:
 		a.oauthLoginUser(c, identity, cfg, remoteIP, timeStr)
 	default:
@@ -131,7 +145,7 @@ func oauthLoginAttempt(id *oauth.Identity, remoteIP, timeStr string, status tgbo
 // oauthLoginAdmin binds the session to the panel's admin account. Every admin
 // identity maps to the single first user — the panel has no per-admin data — and
 // an admin is also provisioned a client so they get their own connection.
-func (a *IndexController) oauthLoginAdmin(c *gin.Context, id *oauth.Identity, cfg config.OAuthConfig, remoteIP, timeStr string) {
+func (a *IndexController) oauthLoginAdmin(c *gin.Context, id *oauth.Identity, cfg config.OAuthConfig, remoteIP, timeStr, page string) {
 	user, err := a.userService.GetFirstUser()
 	if err != nil || user == nil {
 		logger.Warning("oauth: unable to load admin user:", err)
@@ -157,13 +171,13 @@ func (a *IndexController) oauthLoginAdmin(c *gin.Context, id *oauth.Identity, cf
 	logger.Infof("oauth admin %q logged in, IP: %s", id.Username, remoteIP)
 	a.tgbot.UserLoginNotify(oauthLoginAttempt(id, remoteIP, timeStr, tgbot.LoginSuccess))
 	c.Header("Cache-Control", "no-store")
-	c.Redirect(http.StatusTemporaryRedirect, c.GetString("base_path")+"panel/")
+	c.Redirect(http.StatusTemporaryRedirect, c.GetString("base_path")+"panel"+oauthPanelReturn(page))
 }
 
 // cabinet serves the self-service cabinet SPA shell. The page is a thin client;
 // its /cabinet/data feed is what enforces the user-tier session.
 func (a *IndexController) cabinet(c *gin.Context) {
-	serveDistPage(c, "cabinet.html")
+	serveDistPage(c, http.StatusOK, "cabinet.html")
 }
 
 // cabinetData returns the self-service caller's connection: their share links
@@ -180,16 +194,20 @@ func (a *IndexController) cabinetData(c *gin.Context) {
 	// panel port, which would turn a wildcard inbound address into a malformed
 	// "[host:port]:443" link that clients (and new URL()) reject.
 	_, host, _, _ := svc.ResolveRequest(c)
-	links, _, _, traffic, err := svc.GetSubs(subID, host)
+	links, traffic, err := svc.GetCabinetSubs(subID, host)
 	if err != nil {
 		jsonMsg(c, "", err)
 		return
+	}
+	var subURL string
+	if links != nil {
+		subURL = a.buildSubURL(host, subID)
 	}
 	// The links are credentials: keep them out of browser and proxy caches.
 	c.Header("Cache-Control", "no-store")
 	jsonObj(c, gin.H{
 		"subId":      subID,
-		"subUrl":     a.buildSubURL(host, subID),
+		"subUrl":     subURL,
 		"links":      links,
 		"up":         traffic.Up,
 		"down":       traffic.Down,

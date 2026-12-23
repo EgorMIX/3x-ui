@@ -11,6 +11,7 @@ import (
 	"github.com/mhsanaei/3x-ui/v3/internal/database"
 	"github.com/mhsanaei/3x-ui/v3/internal/database/model"
 	"github.com/mhsanaei/3x-ui/v3/internal/util/crypto"
+	"github.com/mhsanaei/3x-ui/v3/internal/util/wirecodec"
 )
 
 const portalTestToken = "portal-token"
@@ -170,37 +171,6 @@ func TestPortalScopeIsNotANodeIdentity(t *testing.T) {
 	}
 }
 
-func TestPortalClientFieldError(t *testing.T) {
-	stored := &model.ClientRecord{ForwardedPorts: "5000", Reverse: `{"tag":"own"}`}
-	for _, tt := range []struct {
-		name    string
-		current *model.ClientRecord
-		client  model.Client
-		wantErr string
-	}{
-		{name: "plain new client"},
-		{name: "new client opening ports", client: model.Client{ForwardedPorts: portalPorts("8080")}, wantErr: "forwardedPorts"},
-		{name: "new client naming an outbound", client: model.Client{Reverse: &model.ClientReverse{Tag: "direct"}}, wantErr: "reverse"},
-		{name: "stored values sent back", current: stored, client: model.Client{ForwardedPorts: portalPorts(" 5000 "), Reverse: &model.ClientReverse{Tag: "own"}}},
-		{name: "omitted values", current: stored},
-		{name: "changed ports", current: stored, client: model.Client{ForwardedPorts: portalPorts("5000,5001")}, wantErr: "forwardedPorts"},
-		{name: "changed reverse", current: stored, client: model.Client{Reverse: &model.ClientReverse{Tag: "direct"}}, wantErr: "reverse"},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			err := portalClientFieldError(tt.current, tt.client)
-			if tt.wantErr == "" {
-				if err != nil {
-					t.Fatalf("unexpected refusal: %v", err)
-				}
-				return
-			}
-			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
-				t.Fatalf("err = %v, want a refusal naming %s", err, tt.wantErr)
-			}
-		})
-	}
-}
-
 func TestPortalTokenCannotSetHostFields(t *testing.T) {
 	engine, a := newAPIAuthTestEngine(t)
 	for name, scope := range map[string]string{portalTestToken: model.ApiScopePortal, "admin-token": model.ApiScopeAdmin} {
@@ -238,4 +208,55 @@ func TestPortalTokenCannotSetHostFields(t *testing.T) {
 	}
 }
 
-func portalPorts(value string) *string { return &value }
+func TestPortalRejectsNodeRequests(t *testing.T) {
+	engine := newPortalScopeEngine(t)
+	for header, value := range map[string]string{
+		wirecodec.MasterPushHeader: "1",
+		wirecodec.MasterGuidHeader: "master",
+		"Content-Type":             "application/x-protobuf",
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/base/panel/api/clients/update/a@example.com", nil)
+		req.Header.Set("Authorization", "Bearer "+portalTestToken)
+		req.Header.Set(header, value)
+		w := httptest.NewRecorder()
+		engine.ServeHTTP(w, req)
+		if w.Code != http.StatusForbidden {
+			t.Errorf("portal with %s got %d, want forbidden", header, w.Code)
+		}
+	}
+}
+
+func TestPortalPartialUpdateKeepsHostFields(t *testing.T) {
+	engine, a := newAPIAuthTestEngine(t)
+	db := database.GetDB()
+	if err := db.Create(&model.ApiToken{Name: "portal", Token: crypto.HashTokenSHA256(portalTestToken), Enabled: true, Scope: model.ApiScopePortal}).Error; err != nil {
+		t.Fatal(err)
+	}
+	rec := &model.ClientRecord{Email: "a@example.com", SubID: "sub1", UUID: "uuid-1", ForwardedPorts: "5000", Reverse: `{"tag":"own"}`}
+	if err := db.Create(rec).Error; err != nil {
+		t.Fatal(err)
+	}
+	NewClientController(engine.Group("/base/panel/api/clients", a.checkAPIAuth, a.enforceTokenScope))
+	for _, tc := range []struct{ body, want string }{
+		{`{"comment":"updated"}`, `"success":true`},
+		{`{"forwardedPorts":""}`, "portal tokens cannot change forwardedPorts"},
+		{`{"reverse":null}`, "portal tokens cannot change reverse"},
+		{`{"Reverse":{"tag":""}}`, "portal tokens cannot change reverse"},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/base/panel/api/clients/update/a@example.com", strings.NewReader(tc.body))
+		req.Header.Set("Authorization", "Bearer "+portalTestToken)
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		engine.ServeHTTP(w, req)
+		if !strings.Contains(w.Body.String(), tc.want) {
+			t.Errorf("%s got %s, want %s", tc.body, w.Body.String(), tc.want)
+		}
+	}
+	var got model.ClientRecord
+	if err := db.First(&got, rec.Id).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got.Comment != "updated" || got.ForwardedPorts != rec.ForwardedPorts || got.Reverse != rec.Reverse {
+		t.Errorf("comment = %q, forwardedPorts = %q, reverse = %q", got.Comment, got.ForwardedPorts, got.Reverse)
+	}
+}

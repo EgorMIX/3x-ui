@@ -179,6 +179,8 @@ docker run -d --cap-add=NET_ADMIN --cap-add=NET_RAW ... ghcr.io/mhsanaei/3x-ui
 
 同时设置 `XUI_OAUTH_ISSUER` **和** `XUI_OAUTH_CLIENT_ID` 即可启用任意 OpenID Connect 提供商（Keycloak、Authentik、Authelia、Google、Azure AD、Okta 等）的单点登录。ID 令牌中的组声明（group claim）将用户映射到相应层级：管理员组成员获得完整面板访问权限；用户组成员会被自动创建客户端，并进入仅显示自己连接（链接、二维码、流量）的自助面板。
 
+通过 SSO 登录后，管理员会返回之前打开的面板页面。设置设备数量限制后，用户中心会显示订阅地址、流量统计以及管理员允许手动导入的配置。
+
 | 变量 | 说明 | 默认值 |
 | --- | --- | --- |
 | `XUI_OAUTH_ISSUER` | OIDC 提供商 URL（discovery）。与 client id 一起设置以启用 SSO | — |
@@ -211,7 +213,7 @@ English · فارسی · العربية · 中文（简体） · 中文（繁體
 
 ## 致谢
 
-- [Iran v2ray rules](https://github.com/chocolate4u/Iran-v2ray-rules) (许可证: **GPL-3.0**): _增强的 v2ray/xray 和 v2ray/xray-clients 路由规则，内置伊朗域名，专注于安全性和广告拦截。_
+- [Iran v2ray rules](https://github.com/FDeghy/Iran-v2ray-rules) (许可证: **GPL-3.0**): _增强的 v2ray/xray 和 v2ray/xray-clients 路由规则，内置伊朗域名，专注于安全性和广告拦截。_
 - [Russia v2ray rules](https://github.com/runetfreedom/russia-v2ray-rules-dat) (许可证: **GPL-3.0**): _此仓库包含基于俄罗斯被阻止域名和地址数据自动更新的 V2Ray 路由规则。_
 
 ## 社区工具
@@ -221,6 +223,7 @@ English · فارسی · العربية · 中文（简体） · 中文（繁體
 - [terraform-provider-3x-ui](https://github.com/batonogov/terraform-provider-threexui) (许可证: **MIT**): _使用 Terraform / OpenTofu 通过代码管理入站、客户端、面板设置和 Xray 配置。_
 - [3X-UI Manager](https://github.com/yukh975/3X-UI-Manager) (许可证: **MIT**): _3x-ui 的原生 Android 客户端 — 仪表板、入站、带二维码分享的客户端、节点以及多面板管理。可在 F-Droid 获取。_
 - [3x-ui-exporter](https://github.com/nike38rus/3x-ui-exporter) (许可证: **MIT**): _适用于 3x-ui 和 Xray Core 的轻量级 Prometheus 导出器和 Grafana 仪表板 — 实时流量吞吐、活跃客户端、打开的套接字、负载均衡器和延迟健康状况。_
+- [xui-rs](https://github.com/LineGM/xui-rs) (许可证: **Unlicense**): _强类型异步 Rust SDK，支持管理客户端和入站连接，以及通过 WebSocket 接收事件。_
 
 ## 支持项目
 

@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
@@ -6,25 +6,22 @@ import {
   ConfigProvider,
   Divider,
   Layout,
-  Popover,
-  QRCode,
   Space,
   Spin,
   Tag,
   Typography,
   message,
 } from 'antd';
-import { CopyOutlined, LogoutOutlined, QrcodeOutlined } from '@ant-design/icons';
+import { CopyOutlined, LogoutOutlined } from '@ant-design/icons';
 
 import { ClipboardManager, HttpUtil, SizeFormatter } from '@/utils';
-import { LinkTags, parseLinkParts } from '@/lib/xray/link-label';
-import { isPostQuantumLink } from '@/lib/xray/inbound-link';
+import SubConfigsTab from '@/pages/sub/SubConfigsTab';
+import SubQrButton from '@/pages/sub/SubQrButton';
 import { setMessageInstance } from '@/utils/messageBus';
 import { useTheme } from '@/hooks/useTheme';
 import '@/pages/sub/SubPage.css';
 import './CabinetPage.css';
 
-const QR_SIZE = 220;
 const basePath = window.X_UI_BASE_PATH || '';
 
 interface CabinetData {
@@ -39,8 +36,8 @@ interface CabinetData {
 }
 
 export default function CabinetPage() {
-  const { t } = useTranslation();
-  const { antdThemeConfig, isDark } = useTheme();
+  const { t, i18n } = useTranslation();
+  const { antdThemeConfig, isDark, isUltra } = useTheme();
   const [messageApi, messageContextHolder] = message.useMessage();
   const [data, setData] = useState<CabinetData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -64,17 +61,15 @@ export default function CabinetPage() {
     };
   }, []);
 
-  const links = useMemo(() => data?.links ?? [], [data]);
+  const links = data?.links ?? [];
 
   const copy = useCallback(
-    async (text: string) => {
+    async (text: string, toast?: string) => {
       const ok = await ClipboardManager.copyText(text);
-      if (ok) messageApi.success(t('copied'));
+      if (ok) messageApi.success(toast ?? t('copied'));
     },
     [messageApi, t],
   );
-
-  const copyAll = useCallback(() => copy(links.join('\n')), [copy, links]);
 
   const onLogout = useCallback(async () => {
     await HttpUtil.post('/logout');
@@ -90,11 +85,16 @@ export default function CabinetPage() {
       : t('subscription.noExpiry');
 
   return (
-    <ConfigProvider theme={antdThemeConfig}>
+    <ConfigProvider theme={antdThemeConfig} direction={i18n.dir()}>
       {messageContextHolder}
-      <Layout className={`cabinet-app${isDark ? ' is-dark' : ''}`}>
-        <Layout.Content className="cabinet-content">
-          <div className="cabinet-wrapper">
+      <Layout
+        className={['subscription-page', isDark && 'is-dark', isUltra && 'is-ultra']
+          .filter(Boolean)
+          .join(' ')}
+        dir={i18n.dir()}
+      >
+        <Layout.Content className="sub-content">
+          <Card className="sub-card">
             <div className="cabinet-header">
               <Typography.Title level={3} style={{ margin: 0 }}>
                 {t('pages.cabinet.title')}
@@ -108,12 +108,10 @@ export default function CabinetPage() {
               <div className="cabinet-loading">
                 <Spin size="large" />
               </div>
-            ) : !data || links.length === 0 ? (
-              <Card>
-                <Typography.Text type="secondary">{t('pages.cabinet.empty')}</Typography.Text>
-              </Card>
+            ) : !data || (!data.subUrl && links.length === 0) ? (
+              <Typography.Text type="secondary">{t('pages.cabinet.empty')}</Typography.Text>
             ) : (
-              <Card>
+              <>
                 <Space wrap size="large">
                   <span>
                     <Typography.Text strong>{t('subscription.status')}: </Typography.Text>
@@ -137,135 +135,46 @@ export default function CabinetPage() {
 
                 {data.subUrl && (
                   <>
-                    <Divider>{t('subscription.title')}</Divider>
-                    <div className="links-section">
-                      <div className="sub-link-row">
-                        <Tag color="green" className="sub-link-tag">
-                          SUB
-                        </Tag>
-                        <a
-                          href={data.subUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="sub-link-title sub-link-anchor"
-                          title={data.subUrl}
-                        >
-                          {data.subId}
-                        </a>
-                        <div className="sub-link-actions">
-                          <Button
-                            size="small"
-                            icon={<CopyOutlined aria-hidden />}
-                            onClick={() => copy(data.subUrl)}
-                            aria-label={t('copy')}
-                            title={t('copy')}
-                          />
-                          <Popover
-                            trigger="click"
-                            placement="left"
-                            destroyOnHidden
-                            content={
-                              <div className="sub-link-qr-popover">
-                                <Tag color="green" className="qr-tag">
-                                  {t('pages.settings.subSettings')}
-                                </Tag>
-                                <QRCode
-                                  value={data.subUrl}
-                                  size={QR_SIZE}
-                                  type="svg"
-                                  bordered={false}
-                                  color="#000000"
-                                  bgColor="#ffffff"
-                                />
-                              </div>
-                            }
-                          >
-                            <Button
-                              size="small"
-                              icon={<QrcodeOutlined aria-hidden />}
-                              aria-label="QR"
-                              title="QR"
-                            />
-                          </Popover>
-                        </div>
+                    <Divider>{t('subscription.tabLinks')}</Divider>
+                    <div className="sub-row">
+                      <Tag color="green" className="sub-row-tag">
+                        SUB
+                      </Tag>
+                      <a
+                        href={data.subUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="sub-row-title"
+                        dir="ltr"
+                        title={data.subUrl}
+                      >
+                        {data.subId}
+                      </a>
+                      <div className="sub-row-actions">
+                        <Button
+                          icon={<CopyOutlined aria-hidden />}
+                          onClick={() => copy(data.subUrl)}
+                          aria-label={t('copy')}
+                          title={t('copy')}
+                        />
+                        <SubQrButton
+                          value={data.subUrl}
+                          label={t('pages.settings.subSettings')}
+                          onCopy={copy}
+                        />
                       </div>
                     </div>
                   </>
                 )}
-
-                <Divider>{t('pages.inbounds.copyLink')}</Divider>
-                <div className="links-section">
-                  <div className="sub-link-row">
-                    <span className="sub-link-title">{t('subscription.copyAllConfigs')}</span>
-                    <div className="sub-link-actions">
-                      <Button
-                        size="small"
-                        icon={<CopyOutlined aria-hidden />}
-                        onClick={copyAll}
-                        aria-label={t('subscription.copyAllConfigs')}
-                        title={t('subscription.copyAllConfigs')}
-                      />
-                    </div>
-                  </div>
-                  {links.map((link, idx) => {
-                    const parts = parseLinkParts(link);
-                    const rowTitle = parts?.remark || `Link ${idx + 1}`;
-                    const canQr = !isPostQuantumLink(link);
-                    return (
-                      <Fragment key={link}>
-                        <div className="sub-link-row">
-                          {parts ? (
-                            <LinkTags parts={parts} />
-                          ) : (
-                            <Tag className="sub-link-tag">LINK</Tag>
-                          )}
-                          <span className="sub-link-title" title={rowTitle}>
-                            {rowTitle}
-                          </span>
-                          <div className="sub-link-actions">
-                            <Button
-                              size="small"
-                              icon={<CopyOutlined aria-hidden />}
-                              onClick={() => copy(link)}
-                              aria-label={t('copy')}
-                              title={t('copy')}
-                            />
-                            {canQr && (
-                              <Popover
-                                trigger="click"
-                                placement="left"
-                                destroyOnHidden
-                                content={
-                                  <div className="sub-link-qr-popover">
-                                    <Tag className="qr-tag">{rowTitle}</Tag>
-                                    <QRCode
-                                      value={link}
-                                      size={QR_SIZE}
-                                      type="svg"
-                                      bordered={false}
-                                      color="#000000"
-                                      bgColor="#ffffff"
-                                    />
-                                  </div>
-                                }
-                              >
-                                <Button
-                                  size="small"
-                                  icon={<QrcodeOutlined aria-hidden />}
-                                  aria-label="QR"
-                                  title="QR"
-                                />
-                              </Popover>
-                            )}
-                          </div>
-                        </div>
-                      </Fragment>
-                    );
-                  })}
-                </div>
-              </Card>
+                {links.length > 0 && (
+                  <>
+                    <Divider>{t('subscription.tabConfigs')}</Divider>
+                    <SubConfigsTab links={links} onCopy={copy} />
+                  </>
+                )}
+              </>
             )}
-          </div>
+          </Card>
         </Layout.Content>
       </Layout>
     </ConfigProvider>

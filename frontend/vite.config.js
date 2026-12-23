@@ -54,7 +54,7 @@ function refreshBasePath() {
 
 function readPanelVersion() {
   try {
-    const versionFile = path.resolve(import.meta.dirname, '..', 'config', 'version');
+    const versionFile = path.resolve(import.meta.dirname, '..', 'internal', 'config', 'version');
     return fs.readFileSync(versionFile, 'utf8').trim();
   } catch (_e) {
     return '';
@@ -89,12 +89,26 @@ function rocketLoaderOptOutPlugin() {
   };
 }
 
-function bypassMigratedRoute(req) {
+// The panel answers an anonymous page request with the login page at the same URL; ask it
+// whose session this is, or the 401 reload would loop. Undefined while the panel is down.
+async function isLoggedIn(req, basePath) {
+  try {
+    const res = await fetch(`${BACKEND_TARGET}${basePath}panel/csrf-token`, {
+      headers: { cookie: req.headers.cookie ?? '', 'X-Requested-With': 'XMLHttpRequest' },
+    });
+    if (res.status === 403) return 'cabinet';
+    return res.status !== 401;
+  } catch (_e) {
+    return undefined;
+  }
+}
+
+async function bypassMigratedRoute(req) {
   if (req.method !== 'GET') return undefined;
   const url = req.url.split('?')[0];
   const basePath = refreshBasePath();
 
-  if (url === basePath) return '/login.html';
+  if (url === basePath) return (await isLoggedIn(req, basePath)) ? undefined : '/login.html';
 
   if (url.startsWith(basePath)) {
     const stripped = url.slice(basePath.length);
@@ -106,7 +120,9 @@ function bypassMigratedRoute(req) {
       }
     }
     if (stripped === 'panel' || stripped === 'panel/' || stripped.startsWith('panel/')) {
-      return '/index.html';
+      const loggedIn = await isLoggedIn(req, basePath);
+      if (loggedIn === 'cabinet') return undefined;
+      return loggedIn === false ? '/login.html' : '/index.html';
     }
     if (stripped === 'cabinet' || stripped === 'cabinet/') {
       return '/cabinet.html';
@@ -245,40 +261,43 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
           if (id.includes('/node_modules/antd/')) return 'vendor-antd';
-          if (id.includes('/@ant-design/icons/') || id.includes('/@ant-design/icons-svg/')) return 'vendor-icons';
+          if (id.includes('/@ant-design/icons/') || id.includes('/@ant-design/icons-svg/'))
+            return 'vendor-icons';
           if (
-            id.includes('/node_modules/@rc-component/')
-            || id.includes('/node_modules/rc-')
-            || id.includes('/@ant-design/cssinjs')
-            || id.includes('/@ant-design/colors')
-            || id.includes('/@ant-design/fast-color')
-            || id.includes('/@ant-design/react-slick')
-            || id.includes('/@ctrl/tinycolor')
-          ) return 'vendor-antd';
+            id.includes('/node_modules/@rc-component/') ||
+            id.includes('/node_modules/rc-') ||
+            id.includes('/@ant-design/cssinjs') ||
+            id.includes('/@ant-design/colors') ||
+            id.includes('/@ant-design/fast-color') ||
+            id.includes('/@ant-design/react-slick') ||
+            id.includes('/@ctrl/tinycolor')
+          )
+            return 'vendor-antd';
+          if (id.includes('/node_modules/react-i18next/') || id.includes('/node_modules/i18next/'))
+            return 'vendor-i18next';
           if (
-            id.includes('/node_modules/react-i18next/')
-            || id.includes('/node_modules/i18next/')
-          ) return 'vendor-i18next';
+            id.includes('/node_modules/react/') ||
+            id.includes('/node_modules/react-dom/') ||
+            id.includes('/node_modules/scheduler/')
+          )
+            return 'vendor-react';
           if (
-            id.includes('/node_modules/react/')
-            || id.includes('/node_modules/react-dom/')
-            || id.includes('/node_modules/scheduler/')
-          ) return 'vendor-react';
-          if (
-            id.includes('/node_modules/codemirror/')
-            || id.includes('/node_modules/@codemirror/')
-            || id.includes('/node_modules/@lezer/')
-          ) return 'vendor-codemirror';
+            id.includes('/node_modules/codemirror/') ||
+            id.includes('/node_modules/@codemirror/') ||
+            id.includes('/node_modules/@lezer/')
+          )
+            return 'vendor-codemirror';
           if (id.includes('/node_modules/persian-calendar-suite/')) return 'vendor-jalali';
           if (id.includes('/node_modules/otpauth/')) return 'vendor-otpauth';
           if (id.includes('/node_modules/@tanstack/')) return 'vendor-tanstack';
           if (id.includes('/node_modules/react-router')) return 'vendor-router';
           if (
-            id.includes('/node_modules/swagger-ui-react/')
-            || id.includes('/node_modules/swagger-ui/')
-            || id.includes('/node_modules/swagger-client/')
-            || SWAGGER_ONLY_DEPS.some((dep) => id.includes(`/node_modules/${dep}/`))
-          ) return 'vendor-swagger';
+            id.includes('/node_modules/swagger-ui-react/') ||
+            id.includes('/node_modules/swagger-ui/') ||
+            id.includes('/node_modules/swagger-client/') ||
+            SWAGGER_ONLY_DEPS.some((dep) => id.includes(`/node_modules/${dep}/`))
+          )
+            return 'vendor-swagger';
           if (id.includes('/node_modules/uplot/')) return 'vendor-uplot';
           if (id.includes('dayjs')) return 'vendor-dayjs';
           return 'vendor';
@@ -290,14 +309,15 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      '^/(?:[^/]+/)?(login|logout|getTwoFactorEnable|getOAuthEnable|oauth|csrf-token|sponsors|panel|server)(?:/|$)': makeBackendProxy(BACKEND_TARGET),
-      '^/(?:[^/]+/)?cabinet/data(?:/|$)': makeBackendProxy(BACKEND_TARGET),
-      '^/$': makeBackendProxy(BACKEND_TARGET),
-      '^/[^/]+/$': makeBackendProxy(BACKEND_TARGET),
+      '^/(?:[^/]+/)?(login|logout|getTwoFactorEnable|getOAuthEnable|oauth|cabinet|csrf-token|sponsors|panel|server)(?:/|\\?|$)':
+        makeBackendProxy(BACKEND_TARGET),
+      '^/(?:\\?|$)': makeBackendProxy(BACKEND_TARGET),
+      '^/[^/]+/(?:\\?|$)': makeBackendProxy(BACKEND_TARGET),
+      // No changeOrigin: the panel rejects an upgrade whose Origin port differs
+      // from the Host port, so Host must stay the dev server the page came from.
       '^/(?:[^/]+/)?ws$': {
         target: 'ws://localhost:2053',
         ws: true,
-        changeOrigin: true,
         rewrite: rewriteToBackend,
       },
     },

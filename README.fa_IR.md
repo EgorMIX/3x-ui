@@ -179,6 +179,8 @@ docker run -d --cap-add=NET_ADMIN --cap-add=NET_RAW ... ghcr.io/mhsanaei/3x-ui
 
 برای فعال‌سازی ورود یکپارچه (SSO) از طریق هر ارائه‌دهنده‌ی OpenID Connect (مانند Keycloak، Authentik، Authelia، Google، Azure AD، Okta و …)، مقدار `XUI_OAUTH_ISSUER` **و** `XUI_OAUTH_CLIENT_ID` را تنظیم کنید. یک claim گروه در ID token کاربر را به یک سطح دسترسی نگاشت می‌کند: اعضای گروه مدیران به پنل کامل دسترسی می‌یابند و برای اعضای گروه کاربران به‌صورت خودکار یک کلاینت ساخته می‌شود و یک پنل سلف‌سرویس می‌بینند که فقط اتصال خودشان (لینک‌ها، QR، ترافیک) را نمایش می‌دهد.
 
+پس از ورود با SSO، مدیر به همان صفحه‌ای از پنل برمی‌گردد که پیش از ورود باز کرده بود. اگر تعداد دستگاه‌ها محدود باشد، کاربر در حساب خود نشانی اشتراک، میزان مصرف و فقط پیکربندی‌هایی را می‌بیند که مدیر اجازهٔ ورود دستی آن‌ها را داده است.
+
 | متغیر | توضیح | پیش‌فرض |
 | --- | --- | --- |
 | `XUI_OAUTH_ISSUER` | آدرس ارائه‌دهنده OIDC (discovery). همراه با client id، SSO را فعال می‌کند | — |
@@ -211,7 +213,7 @@ English · فارسی · العربية · 中文（简体） · 中文（繁體
 
 ## قدردانی
 
-- [Iran v2ray rules](https://github.com/chocolate4u/Iran-v2ray-rules) (مجوز: **GPL-3.0**): _قوانین مسیریابی بهبود یافته v2ray/xray و v2ray/xray-clients با دامنه‌های ایرانی داخلی و تمرکز بر امنیت و مسدود کردن تبلیغات._
+- [Iran v2ray rules](https://github.com/FDeghy/Iran-v2ray-rules) (مجوز: **GPL-3.0**): _قوانین مسیریابی بهبود یافته v2ray/xray و v2ray/xray-clients با دامنه‌های ایرانی داخلی و تمرکز بر امنیت و مسدود کردن تبلیغات._
 - [Russia v2ray rules](https://github.com/runetfreedom/russia-v2ray-rules-dat) (مجوز: **GPL-3.0**): _این مخزن شامل قوانین مسیریابی V2Ray به‌روزرسانی شده خودکار بر اساس داده‌های دامنه‌ها و آدرس‌های مسدود شده در روسیه است._
 
 ## ابزارهای جامعه
@@ -221,6 +223,7 @@ English · فارسی · العربية · 中文（简体） · 中文（繁體
 - [terraform-provider-3x-ui](https://github.com/batonogov/terraform-provider-threexui) (مجوز: **MIT**): _مدیریت اینباندها، کلاینت‌ها، تنظیمات پنل و پیکربندی Xray به‌صورت کد با Terraform / OpenTofu._
 - [3X-UI Manager](https://github.com/yukh975/3X-UI-Manager) (مجوز: **MIT**): _کلاینت بومی اندروید برای 3x-ui — داشبورد، اینباندها، کلاینت‌ها با اشتراک‌گذاری QR، نودها و مدیریت چند پنل. در F-Droid در دسترس است._
 - [3x-ui-exporter](https://github.com/nike38rus/3x-ui-exporter) (مجوز: **MIT**): _اکسپورتر سبک Prometheus و داشبورد Grafana برای 3x-ui و Xray Core — نرخ ترافیک لحظه‌ای، کلاینت‌های فعال، سوکت‌های باز، بالانسرها و وضعیت تأخیر._
+- [xui-rs](https://github.com/LineGM/xui-rs) (مجوز: **Unlicense**): _کیت توسعهٔ نرم‌افزار ناهمگام Rust با نوع‌دهی ایستا برای مدیریت کلاینت‌ها و اینباندها و دریافت رویدادها از طریق WebSocket._
 
 ## پشتیبانی از پروژه
 

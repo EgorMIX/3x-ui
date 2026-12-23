@@ -105,7 +105,7 @@ func (a *IndexController) index(c *gin.Context) {
 		c.Redirect(http.StatusTemporaryRedirect, c.GetString("base_path")+"cabinet/")
 		return
 	}
-	serveDistPage(c, "login.html")
+	serveDistPage(c, http.StatusOK, "login.html")
 }
 
 // login handles user authentication and session creation.

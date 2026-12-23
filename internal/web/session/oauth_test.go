@@ -55,19 +55,19 @@ func TestSetGetLoginRole(t *testing.T) {
 func TestOAuthFlowRoundTripAndClear(t *testing.T) {
 	r := newSessionRouter()
 	r.GET("/", func(c *gin.Context) {
-		if err := SetOAuthFlow(c, "st", "no", "vf"); err != nil {
+		if err := SetOAuthFlow(c, "st", "no", "vf", "/clients?group=test"); err != nil {
 			t.Fatal(err)
 		}
-		s, n, v := GetOAuthFlow(c)
-		if s != "st" || n != "no" || v != "vf" {
-			t.Fatalf("GetOAuthFlow = %q/%q/%q, want st/no/vf", s, n, v)
+		s, n, v, page := GetOAuthFlow(c)
+		if s != "st" || n != "no" || v != "vf" || page != "/clients?group=test" {
+			t.Fatalf("GetOAuthFlow = %q/%q/%q page %q, want st/no/vf", s, n, v, page)
 		}
 		if err := ClearOAuthFlow(c); err != nil {
 			t.Fatal(err)
 		}
-		s, n, v = GetOAuthFlow(c)
-		if s != "" || n != "" || v != "" {
-			t.Fatalf("after clear GetOAuthFlow = %q/%q/%q, want empty", s, n, v)
+		s, n, v, page = GetOAuthFlow(c)
+		if s != "" || n != "" || v != "" || page != "" {
+			t.Fatalf("after clear GetOAuthFlow = %q/%q/%q page %q, want empty", s, n, v, page)
 		}
 		c.Status(http.StatusNoContent)
 	})

@@ -1,12 +1,14 @@
 package controller
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
@@ -119,14 +121,14 @@ func TestCheckLoginGating(t *testing.T) {
 	})
 	r.GET("/protected", base.checkLogin, func(c *gin.Context) { c.Status(http.StatusOK) })
 
-	t.Run("anonymous redirects to login", func(t *testing.T) {
+	t.Run("anonymous stays on the requested page", func(t *testing.T) {
+		old := distFS
+		SetDistFS(fstest.MapFS{"dist/login.html": {Data: []byte("<html>sign in</html>")}})
+		t.Cleanup(func() { SetDistFS(old) })
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/protected", nil))
-		if rec.Code != http.StatusTemporaryRedirect {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusTemporaryRedirect)
-		}
-		if loc := rec.Header().Get("Location"); loc != "/" {
-			t.Fatalf("Location = %q, want /", loc)
+		if rec.Code != http.StatusUnauthorized || rec.Header().Get("Location") != "" || !strings.Contains(rec.Body.String(), "sign in") {
+			t.Fatalf("want login HTML at original URL, got %d %v %s", rec.Code, rec.Header(), rec.Body.String())
 		}
 	})
 
@@ -222,6 +224,26 @@ func TestCabinetData_LinksUsePortStrippedHost(t *testing.T) {
 	if !strings.Contains(body, "localhost:443") {
 		t.Fatalf("cabinet link should fall back to the port-stripped host: %s", body)
 	}
+	if err := db.Model(cr).UpdateColumn("limit_hwid", 1).Error; err != nil {
+		t.Fatal(err)
+	}
+	limited := httptest.NewRecorder()
+	r.ServeHTTP(limited, req.Clone(t.Context()))
+	var response struct {
+		Success bool
+		Obj     struct {
+			Links  []string
+			SubURL string
+			Enable bool
+		}
+	}
+	if err := json.Unmarshal(limited.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	if !response.Success || !response.Obj.Enable || !strings.HasSuffix(response.Obj.SubURL, "/"+subID) ||
+		len(response.Obj.Links) != 0 || strings.Contains(limited.Body.String(), uuid) || limited.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("device-limited cabinet must keep the subscription URL and hide raw credentials: %s", limited.Body.String())
+	}
 }
 
 func TestProvisionOauthClient_CreatesClientForIdentity(t *testing.T) {
@@ -307,5 +329,26 @@ func TestOAuthLoginAttemptEscapesUsername(t *testing.T) {
 	got := oauthLoginAttempt(id, "192.0.2.1", "now", tgbot.LoginFail)
 	if strings.ContainsAny(got.Username, "<>") {
 		t.Fatalf("username reaches HTML notifications unescaped: %s", got.Username)
+	}
+}
+
+func TestOAuthPanelReturn(t *testing.T) {
+	for _, tc := range []struct{ requested, want string }{
+		{"", "/"},
+		{"/clients?group=work%20group#details", "/clients?group=work%20group#details"},
+		{"/api-docs#clients", "/api-docs#clients"},
+		{"https://example.invalid", "/"},
+		{"//example.invalid", "/"},
+		{"/\\example.invalid", "/"},
+		{"/clients/../../logout", "/"},
+		{"/clients%2F..%2Flogout", "/"},
+		{"/api/server/status", "/"},
+		{"/csrf-token", "/"},
+		{"/nodes?\r\nLocation: /logout", "/"},
+		{"/nodes?x=" + strings.Repeat("x", 2048), "/"},
+	} {
+		if got := oauthPanelReturn(tc.requested); got != tc.want {
+			t.Errorf("destination for %.64q = %.64q, want %q", tc.requested, got, tc.want)
+		}
 	}
 }
