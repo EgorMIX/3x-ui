@@ -17,7 +17,7 @@
   <a href="https://docs.sanaei.dev"><img src="https://img.shields.io/badge/docs-docs.sanaei.dev-22d3ee" alt="Documentation"></a>
 </p>
 
-> 本分支提供 [OIDC 登录和用户个人中心](FORK.md)。升级到 3.13.5 时，请先更新主服务器，再逐个更新节点。
+> 本分支提供 [OIDC 登录和用户个人中心](FORK.md)。3.13.5-oidc.1 修复了通过受信任的 HTTPS 反向代理登录时的问题，以及自动续期时客户端短暂断开的问题。请先更新主服务器，再逐个更新节点。
 
 **3X-UI** 是一个先进的开源 Web 控制面板，用于管理 [Xray-core](https://github.com/XTLS/Xray-core) 服务器。它提供简洁、多语言的界面，用于部署、配置和监控各种代理与 VPN 协议——从单台 VPS 到多节点部署。
 

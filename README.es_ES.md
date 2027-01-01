@@ -17,7 +17,7 @@
   <a href="https://docs.sanaei.dev"><img src="https://img.shields.io/badge/docs-docs.sanaei.dev-22d3ee" alt="Documentation"></a>
 </p>
 
-> Esta versión incluye [acceso por OIDC y un área personal](FORK.md). Para pasar a 3.13.5, actualiza primero el servidor principal y después los nodos uno por uno.
+> Esta versión incluye [acceso por OIDC y un área personal](FORK.md). En 3.13.5-oidc.1 corregimos el inicio de sesión a través de un proxy HTTPS de confianza y la interrupción temporal del servicio durante la renovación automática. Actualiza primero el servidor principal y después los nodos uno por uno.
 
 **3X-UI** es un panel de control web avanzado y de código abierto para gestionar servidores [Xray-core](https://github.com/XTLS/Xray-core). Ofrece una interfaz limpia y multilingüe para desplegar, configurar y monitorear una amplia gama de protocolos de proxy y VPN — desde un único VPS hasta despliegues multinodo.
 

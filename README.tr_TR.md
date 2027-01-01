@@ -17,7 +17,7 @@
   <a href="https://docs.sanaei.dev"><img src="https://img.shields.io/badge/docs-docs.sanaei.dev-22d3ee" alt="Documentation"></a>
 </p>
 
-> Bu sürüm [OIDC ile giriş ve kullanıcı sayfası](FORK.md) sunar. 3.13.5 sürümüne geçerken önce ana sunucuyu, ardından düğümleri tek tek güncelleyin.
+> Bu sürüm [OIDC ile giriş ve kullanıcı sayfası](FORK.md) sunar. 3.13.5-oidc.1 sürümünde güvenilir bir HTTPS ara sunucusu üzerinden giriş sorununu ve otomatik yenileme sırasındaki kısa kesintiyi giderdik. Önce ana sunucuyu, ardından düğümleri tek tek güncelleyin.
 
 **3X-UI**, [Xray-core](https://github.com/XTLS/Xray-core) sunucularını yönetmek için geliştirilmiş profesyonel, açık kaynaklı bir web kontrol panelidir. Tek bir sanal sunucudan (VPS) çok düğümlü (multi-node) dağıtımlara kadar çok çeşitli proxy ve VPN protokollerini kurmak, yapılandırmak ve izlemek için temiz, çok dilli bir arayüz sağlar.
 

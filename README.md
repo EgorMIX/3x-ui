@@ -17,7 +17,7 @@
   <a href="https://docs.sanaei.dev"><img src="https://img.shields.io/badge/docs-docs.sanaei.dev-22d3ee" alt="Documentation"></a>
 </p>
 
-> This fork adds [OIDC sign-in and a client account page](FORK.md). For version 3.13.5, update the master first and then one node at a time.
+> This fork adds [OIDC sign-in and a client account page](FORK.md). Version 3.13.5-oidc.1 fixes sign-in behind a trusted HTTPS proxy and keeps clients connected when their plan renews. Update the master first, then one node at a time.
 
 **3X-UI** is an advanced, open-source web control panel for managing [Xray-core](https://github.com/XTLS/Xray-core) servers. It provides a clean, multi-language interface for deploying, configuring, and monitoring a wide range of proxy and VPN protocols — from a single VPS to multi-node deployments.
 
