@@ -68,7 +68,7 @@ func previewClientRenewal(request ClientRenewalPreviewRequest, now int64, loc *t
 		ExpiryTime: request.ExpiryTime, Reset: request.Reset, ResetDay: request.ResetDay,
 		ResetWeekday: request.ResetWeekday, ResetMax: request.ResetMax, ResetCount: request.ResetCount,
 	}
-	expiry, renewals := catchUpClientRenewal(traffic, max(now, at+1), loc)
+	expiry, renewals := catchUpClientRenewal(traffic, max(now, at), loc)
 	if renewals == 0 && request.ResetWeekday > 0 && (request.ResetMax == 0 || request.ResetCount < request.ResetMax) {
 		return nil, common.NewError("calendar renewal could not find a future expiry")
 	}

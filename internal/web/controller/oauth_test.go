@@ -49,15 +49,17 @@ func TestResolveRole(t *testing.T) {
 
 func TestDeriveRedirectURL(t *testing.T) {
 	tests := []struct {
-		name     string
-		target   string
-		basePath string
-		xfProto  string
-		want     string
+		name          string
+		target        string
+		basePath      string
+		peer, xfProto string
+		want          string
 	}{
-		{"plain http root", "http://panel.example/x", "/", "", "http://panel.example/oauth/callback"},
-		{"forwarded https", "http://panel.example/x", "/", "https", "https://panel.example/oauth/callback"},
-		{"base path", "http://panel.example/x", "/xui/", "", "http://panel.example/xui/oauth/callback"},
+		{"plain http root", "http://panel.example/x", "/", "127.0.0.1:80", "", "http://panel.example/oauth/callback"},
+		{"forwarded https", "http://panel.example/x", "/", "127.0.0.1:80", "https", "https://panel.example/oauth/callback"},
+		{"outside proxy list", "http://panel.example/x", "/", "192.0.2.1:80", "https", "http://panel.example/oauth/callback"},
+		{"direct TLS", "https://panel.example/x", "/", "192.0.2.1:80", "http", "https://panel.example/oauth/callback"},
+		{"base path", "http://panel.example/x", "/xui/", "127.0.0.1:80", "", "http://panel.example/xui/oauth/callback"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -66,7 +68,9 @@ func TestDeriveRedirectURL(t *testing.T) {
 			if tt.xfProto != "" {
 				req.Header.Set("X-Forwarded-Proto", tt.xfProto)
 			}
+			req.RemoteAddr = tt.peer
 			c.Request = req
+			session.CookieMiddleware([]byte("01234567890123456789012345678901"), sessions.Options{}, "127.0.0.1/32")(c)
 			c.Set("base_path", tt.basePath)
 			if got := deriveRedirectURL(c); got != tt.want {
 				t.Fatalf("deriveRedirectURL = %q, want %q", got, tt.want)
@@ -127,8 +131,29 @@ func TestCheckLoginGating(t *testing.T) {
 		t.Cleanup(func() { SetDistFS(old) })
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/protected", nil))
-		if rec.Code != http.StatusUnauthorized || rec.Header().Get("Location") != "" || !strings.Contains(rec.Body.String(), "sign in") {
+		if rec.Code != http.StatusOK || rec.Header().Get("Location") != "" || !strings.Contains(rec.Body.String(), "sign in") {
 			t.Fatalf("want login HTML at original URL, got %d %v %s", rec.Code, rec.Header(), rec.Body.String())
+		}
+	})
+
+	t.Run("protected page AJAX never receives login HTML or a cabinet redirect", func(t *testing.T) {
+		seed := httptest.NewRecorder()
+		r.ServeHTTP(seed, httptest.NewRequest(http.MethodGet, "/seed-user", nil))
+		for _, tc := range []struct {
+			cookie string
+			want   int
+		}{
+			{"", http.StatusUnauthorized},
+			{seed.Header().Get("Set-Cookie"), http.StatusForbidden},
+		} {
+			req := httptest.NewRequest(http.MethodGet, "/protected", nil)
+			req.Header.Set("X-Requested-With", "XMLHttpRequest")
+			req.Header.Set("Cookie", tc.cookie)
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+			if rec.Code != tc.want || rec.Header().Get("Location") != "" || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/json") {
+				t.Fatalf("AJAX response = %d, %s; want JSON with status %d", rec.Code, rec.Header().Get("Content-Type"), tc.want)
+			}
 		}
 	})
 

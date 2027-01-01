@@ -17,6 +17,8 @@
   <a href="https://docs.sanaei.dev"><img src="https://img.shields.io/badge/docs-docs.sanaei.dev-22d3ee" alt="Documentation"></a>
 </p>
 
+> این نسخه [ورود با OIDC و پنل کاربری](FORK.md) را اضافه می‌کند. برای ارتقا به 3.13.5 ابتدا سرور اصلی و سپس گره‌ها را یکی‌یکی به‌روزرسانی کنید.
+
 **3X-UI** یک پنل کنترل وب پیشرفته و متن‌باز برای مدیریت سرورهای [Xray-core](https://github.com/XTLS/Xray-core) است. این پنل یک رابط کاربری تمیز و چندزبانه برای استقرار، پیکربندی و نظارت بر طیف گسترده‌ای از پروتکل‌های پراکسی و VPN ارائه می‌دهد — از یک VPS تکی تا استقرارهای چندنودی.
 
 ‏3X-UI که به‌عنوان یک فورک بهبودیافته از پروژه‌ی اصلی X-UI ساخته شده است، پشتیبانی گسترده‌تر از پروتکل‌ها، پایداری بهتر، حسابداری ترافیک به‌ازای هر کلاینت و بسیاری از ویژگی‌های رفاهی را اضافه می‌کند.
@@ -77,10 +79,10 @@
 bash <(curl -Ls https://raw.githubusercontent.com/EgorMIX/3x-ui/main/install.sh)
 ```
 
-برای نصب یک نسخه‌ی مشخص، تگ آن را در انتها اضافه کنید (مثلاً `v3.13.0-oidc.2`):
+برای نصب یک نسخه‌ی مشخص، تگ آن را در انتها اضافه کنید (مثلاً `v3.13.5-oidc.1`):
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/EgorMIX/3x-ui/main/install.sh) v3.13.0-oidc.2
+bash <(curl -Ls https://raw.githubusercontent.com/EgorMIX/3x-ui/main/install.sh) v3.13.5-oidc.1
 ```
 
 در حین نصب، یک نام کاربری، رمز عبور و مسیر دسترسی تصادفی تولید می‌شود. پس از نصب، دستور `x-ui` را اجرا کنید تا منوی مدیریت باز شود؛ در آنجا می‌توانید سرویس را شروع/متوقف کنید، اطلاعات ورود خود را ببینید یا بازنشانی کنید، گواهی‌های SSL را مدیریت کنید و کارهای دیگری انجام دهید.
@@ -131,16 +133,20 @@ systemctl restart x-ui
 
 ### Docker
 
-دستور پیش‌فرض `docker compose up -d` همچنان از SQLite استفاده می‌کند. برای اجرا با سرویس PostgreSQL همراه، دو خط متغیر محیطی `XUI_DB_*` را در `docker-compose.yml` از حالت کامنت خارج کنید و با پروفایل زیر اجرا کنید:
+دستور پیش‌فرض `docker compose up -d --build` همچنان از SQLite استفاده می‌کند. برای اجرا با سرویس PostgreSQL همراه، دو خط متغیر محیطی `XUI_DB_*` را در `docker-compose.yml` از حالت کامنت خارج کنید و با پروفایل زیر اجرا کنید:
 
 ```bash
-docker compose --profile postgres up -d
+docker compose --profile postgres up -d --build
 ```
 
 این ایمیج، Fail2ban را (که به‌صورت پیش‌فرض فعال است) برای اعمال **محدودیت‌های IP** به‌ازای هر کلاینت همراه دارد. ‏Fail2ban متخلفان را با `iptables` مسدود می‌کند که به مجوز `NET_ADMIN` نیاز دارد. فایل `docker-compose.yml` این مجوز را از قبل از طریق `cap_add` می‌دهد؛ اگر به‌جای آن کانتینر را با `docker run` اجرا می‌کنید، خودتان مجوزها را اضافه کنید، در غیر این صورت مسدودسازی‌ها فقط ثبت می‌شوند اما هرگز اعمال نمی‌شوند:
 
 ```bash
-docker run -d --cap-add=NET_ADMIN --cap-add=NET_RAW ... ghcr.io/mhsanaei/3x-ui
+docker build -t 3x-ui-oidc:local .
+docker run -d --name 3x-ui --network host --restart unless-stopped \
+  --cap-add=NET_ADMIN --cap-add=NET_RAW -e XUI_ENABLE_FAIL2BAN=true \
+  -v "$PWD/db:/etc/x-ui" -v "$PWD/cert:/root/cert" -v "$PWD/acme:/root/.acme.sh" \
+  3x-ui-oidc:local
 ```
 
 ## متغیرهای محیطی

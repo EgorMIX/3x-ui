@@ -118,8 +118,7 @@ func TestAutoRenewClients_RestoresOnlyWhatTheLifecycleJobDisabled(t *testing.T) 
 	if err != nil {
 		t.Fatalf("AddInbound: %v", err)
 	}
-	// A whole second, as autoRenewClients compares against those, and far enough
-	// away for the operator's calls below to land before it.
+	// Leave enough time for the operator's calls below to land before expiry.
 	deadline := (time.Now().Unix() + 3) * 1000
 	// Recheck wall time: WSL can adjust it while a monotonic sleep is running.
 	waitUntil := func(deadlineMs int64) {
@@ -167,7 +166,7 @@ func TestAutoRenewClients_RestoresOnlyWhatTheLifecycleJobDisabled(t *testing.T) 
 	}
 
 	waitUntil(deadline)
-	// A tick this close to the deadline disables what the next one renews.
+	// Simulate a client disabled before the renewal pass, as on older panels.
 	if _, _, _, err := inboundSvc.disableInvalidClients(database.GetDB(), newTrafficMutationBatch()); err != nil {
 		t.Fatalf("disableInvalidClients: %v", err)
 	}

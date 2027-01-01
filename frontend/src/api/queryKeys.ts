@@ -1,16 +1,18 @@
 export const keys = {
   sponsors: () => ['sponsors'] as const,
   server: {
-    panelUpdateInfo: () => ['server', 'panelUpdateInfo'] as const,
     status: () => ['server', 'status'] as const,
     networkInterfaces: () => ['server', 'networkInterfaces'] as const,
     fail2banStatus: () => ['server', 'fail2banStatus'] as const,
+    panelUpdateInfo: (channel: 'stable' | 'default' = 'default') =>
+      ['server', 'panelUpdateInfo', channel] as const,
   },
   nodes: {
     root: () => ['nodes'] as const,
     list: () => ['nodes', 'list'] as const,
     overview: () => ['nodes', 'overview'] as const,
     routing: () => ['nodes', 'routing'] as const,
+    trustCa: () => ['nodes', 'mtls', 'trustCA'] as const,
   },
   hosts: {
     root: () => ['hosts'] as const,
@@ -38,6 +40,7 @@ export const keys = {
     badge: (id: number, category: string, page: number, revision: string) =>
       ['inbounds', 'badge', id, category, page, revision] as const,
     options: () => ['inbounds', 'options'] as const,
+    held: () => ['inbounds', 'held'] as const,
     amneziawgKernelReadiness: () => ['inbounds', 'amneziawgKernelReadiness'] as const,
   },
   // Outside the inbounds root and keyed by the inbound's own fields: an edit of the inbound

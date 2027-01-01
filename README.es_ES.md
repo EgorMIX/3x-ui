@@ -17,6 +17,8 @@
   <a href="https://docs.sanaei.dev"><img src="https://img.shields.io/badge/docs-docs.sanaei.dev-22d3ee" alt="Documentation"></a>
 </p>
 
+> Esta versión incluye [acceso por OIDC y un área personal](FORK.md). Para pasar a 3.13.5, actualiza primero el servidor principal y después los nodos uno por uno.
+
 **3X-UI** es un panel de control web avanzado y de código abierto para gestionar servidores [Xray-core](https://github.com/XTLS/Xray-core). Ofrece una interfaz limpia y multilingüe para desplegar, configurar y monitorear una amplia gama de protocolos de proxy y VPN — desde un único VPS hasta despliegues multinodo.
 
 Construido como un fork mejorado del proyecto X-UI original, 3X-UI añade un soporte de protocolos más amplio, mayor estabilidad, contabilidad de tráfico por cliente y muchas funciones que mejoran la experiencia de uso.
@@ -77,10 +79,10 @@ Construido como un fork mejorado del proyecto X-UI original, 3X-UI añade un sop
 bash <(curl -Ls https://raw.githubusercontent.com/EgorMIX/3x-ui/main/install.sh)
 ```
 
-Para instalar una versión específica, añade su etiqueta (p. ej. `v3.13.0-oidc.2`):
+Para instalar una versión específica, añade su etiqueta (p. ej. `v3.13.5-oidc.1`):
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/EgorMIX/3x-ui/main/install.sh) v3.13.0-oidc.2
+bash <(curl -Ls https://raw.githubusercontent.com/EgorMIX/3x-ui/main/install.sh) v3.13.5-oidc.1
 ```
 
 Durante la instalación se generan un nombre de usuario, una contraseña y una ruta de acceso aleatorios. Tras la instalación, ejecuta `x-ui` para abrir el menú de gestión, donde puedes iniciar/detener el servicio, ver o restablecer tus credenciales de acceso, gestionar certificados SSL y mucho más.
@@ -131,16 +133,20 @@ El archivo SQLite de origen permanece intacto; elimínalo manualmente una vez qu
 
 ### Docker
 
-El comando predeterminado `docker compose up -d` sigue usando SQLite. Para ejecutarlo con el servicio PostgreSQL incluido, descomenta las dos líneas de variables de entorno `XUI_DB_*` en `docker-compose.yml` e inícialo con el perfil:
+El comando predeterminado `docker compose up -d --build` sigue usando SQLite. Para ejecutarlo con el servicio PostgreSQL incluido, descomenta las dos líneas de variables de entorno `XUI_DB_*` en `docker-compose.yml` e inícialo con el perfil:
 
 ```bash
-docker compose --profile postgres up -d
+docker compose --profile postgres up -d --build
 ```
 
 La imagen incluye Fail2ban (habilitado de forma predeterminada) para aplicar **límites de IP** por cliente. Fail2ban banea a los infractores con `iptables`, lo que requiere la capacidad `NET_ADMIN`. `docker-compose.yml` ya la concede mediante `cap_add`; si en su lugar inicias el contenedor con `docker run`, añade tú mismo las capacidades, de lo contrario los baneos se registran pero nunca se aplican:
 
 ```bash
-docker run -d --cap-add=NET_ADMIN --cap-add=NET_RAW ... ghcr.io/mhsanaei/3x-ui
+docker build -t 3x-ui-oidc:local .
+docker run -d --name 3x-ui --network host --restart unless-stopped \
+  --cap-add=NET_ADMIN --cap-add=NET_RAW -e XUI_ENABLE_FAIL2BAN=true \
+  -v "$PWD/db:/etc/x-ui" -v "$PWD/cert:/root/cert" -v "$PWD/acme:/root/.acme.sh" \
+  3x-ui-oidc:local
 ```
 
 ## Variables de Entorno

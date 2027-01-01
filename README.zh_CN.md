@@ -17,6 +17,8 @@
   <a href="https://docs.sanaei.dev"><img src="https://img.shields.io/badge/docs-docs.sanaei.dev-22d3ee" alt="Documentation"></a>
 </p>
 
+> 本分支提供 [OIDC 登录和用户个人中心](FORK.md)。升级到 3.13.5 时，请先更新主服务器，再逐个更新节点。
+
 **3X-UI** 是一个先进的开源 Web 控制面板，用于管理 [Xray-core](https://github.com/XTLS/Xray-core) 服务器。它提供简洁、多语言的界面，用于部署、配置和监控各种代理与 VPN 协议——从单台 VPS 到多节点部署。
 
 3X-UI 作为原始 X-UI 项目的增强分支（fork），增加了更广泛的协议支持、更好的稳定性、按客户端的流量统计以及许多提升使用体验的功能。
@@ -77,10 +79,10 @@
 bash <(curl -Ls https://raw.githubusercontent.com/EgorMIX/3x-ui/main/install.sh)
 ```
 
-若要安装特定版本，请在命令后附加对应的标签（例如 `v3.13.0-oidc.2`）：
+若要安装特定版本，请在命令后附加对应的标签（例如 `v3.13.5-oidc.1`）：
 
 ```bash
-bash <(curl -Ls https://raw.githubusercontent.com/EgorMIX/3x-ui/main/install.sh) v3.13.0-oidc.2
+bash <(curl -Ls https://raw.githubusercontent.com/EgorMIX/3x-ui/main/install.sh) v3.13.5-oidc.1
 ```
 
 安装过程中会生成随机的用户名、密码和访问路径。安装完成后，运行 `x-ui` 打开管理菜单，您可以在其中启动/停止服务、查看或重置登录凭据、管理 SSL 证书等。
@@ -131,16 +133,20 @@ systemctl restart x-ui
 
 ### Docker
 
-默认的 `docker compose up -d` 仍使用 SQLite。若要使用捆绑的 PostgreSQL 服务运行，请取消注释 `docker-compose.yml` 中的两行 `XUI_DB_*` 环境变量，并使用该 profile 启动：
+默认的 `docker compose up -d --build` 仍使用 SQLite。若要使用捆绑的 PostgreSQL 服务运行，请取消注释 `docker-compose.yml` 中的两行 `XUI_DB_*` 环境变量，并使用该 profile 启动：
 
 ```bash
-docker compose --profile postgres up -d
+docker compose --profile postgres up -d --build
 ```
 
 该镜像捆绑了 Fail2ban（默认启用），用于强制执行按客户端的 **IP 限制**。Fail2ban 使用 `iptables` 封禁违规者，这需要 `NET_ADMIN` 权限。`docker-compose.yml` 已通过 `cap_add` 授予该权限；如果您改用 `docker run` 启动容器，请自行添加这些权限，否则封禁只会被记录而永远不会生效：
 
 ```bash
-docker run -d --cap-add=NET_ADMIN --cap-add=NET_RAW ... ghcr.io/mhsanaei/3x-ui
+docker build -t 3x-ui-oidc:local .
+docker run -d --name 3x-ui --network host --restart unless-stopped \
+  --cap-add=NET_ADMIN --cap-add=NET_RAW -e XUI_ENABLE_FAIL2BAN=true \
+  -v "$PWD/db:/etc/x-ui" -v "$PWD/cert:/root/cert" -v "$PWD/acme:/root/.acme.sh" \
+  3x-ui-oidc:local
 ```
 
 ## 环境变量

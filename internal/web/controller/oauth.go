@@ -177,7 +177,7 @@ func (a *IndexController) oauthLoginAdmin(c *gin.Context, id *oauth.Identity, cf
 // cabinet serves the self-service cabinet SPA shell. The page is a thin client;
 // its /cabinet/data feed is what enforces the user-tier session.
 func (a *IndexController) cabinet(c *gin.Context) {
-	serveDistPage(c, http.StatusOK, "cabinet.html")
+	serveDistPage(c, "cabinet.html")
 }
 
 // cabinetData returns the self-service caller's connection: their share links
@@ -320,7 +320,7 @@ func (a *IndexController) oauthProviderFor(c *gin.Context) (*oauth.Provider, err
 
 func deriveRedirectURL(c *gin.Context) string {
 	scheme := "http"
-	if c.Request.TLS != nil || strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https") {
+	if session.IsHTTPS(c) {
 		scheme = "https"
 	}
 	base := c.GetString("base_path")

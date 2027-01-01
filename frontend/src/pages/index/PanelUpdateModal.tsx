@@ -34,6 +34,7 @@ export default function PanelUpdateModal({
 }: PanelUpdateModalProps) {
   const { t } = useTranslation();
   const [modal, contextHolder] = Modal.useModal();
+  const isDockerImage = info.dockerImage === true;
   const confirmed = !checking && !!info.latestVersion.trim();
   const available = confirmed && info.updateAvailable;
 
@@ -94,6 +95,7 @@ export default function PanelUpdateModal({
   }
 
   function updatePanel() {
+    if (!available || isDockerImage) return;
     modal.confirm({
       title: t('pages.index.panelUpdateDialog'),
       content: t('pages.index.panelUpdateDialogDesc').replace(
@@ -112,13 +114,22 @@ export default function PanelUpdateModal({
     <>
       {contextHolder}
       <Modal open={open} title={t('pages.index.updatePanel')} footer={null} onCancel={onClose}>
-        {available && (
+        {isDockerImage ? (
           <Alert
-            type="warning"
+            type="info"
             className="mb-12"
-            title={t('pages.index.panelUpdateDesc')}
+            title={t('pages.index.panelUpdateDockerNotice')}
             showIcon
           />
+        ) : (
+          available && (
+            <Alert
+              type="warning"
+              className="mb-12"
+              title={t('pages.index.panelUpdateDesc')}
+              showIcon
+            />
+          )
         )}
 
         <div className="version-list">
@@ -158,7 +169,7 @@ export default function PanelUpdateModal({
         <div className="actions-row">
           <Button
             type="primary"
-            disabled={!available}
+            disabled={!available || isDockerImage}
             onClick={updatePanel}
             icon={<CloudDownloadOutlined aria-hidden />}
           >

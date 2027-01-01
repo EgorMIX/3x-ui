@@ -1,15 +1,25 @@
 package panel
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/mhsanaei/3x-ui/v3/internal/config"
+	"github.com/mhsanaei/3x-ui/v3/internal/database/dbtest"
+	"github.com/mhsanaei/3x-ui/v3/internal/util/version"
+	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
 )
 
 func TestIsNewerVersion(t *testing.T) {
@@ -286,5 +296,218 @@ func TestGetUpdateStatus(t *testing.T) {
 	writeStatusFile(t, path, 1, "some-unrecognized-state")
 	if got := svc.GetUpdateStatus(); got.State != updateStatePending {
 		t.Fatalf("unrecognized state normalizes to pending: State = %q, want %q", got.State, updateStatePending)
+	}
+}
+
+func TestStartDetachedUpdateRecordsAndReapsPID(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("detached update launcher only runs on Linux")
+	}
+	t.Setenv("XUI_DB_FOLDER", t.TempDir())
+	resetUpdateSlot(t)
+	if !acquireUpdateSlot(1) {
+		t.Fatal("first acquire: got false, want true")
+	}
+	defer releaseUpdateSlot()
+
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("os.Pipe: %v", err)
+	}
+	t.Cleanup(func() {
+		_ = r.Close()
+		_ = w.Close()
+	})
+
+	cmd := exec.Command("sh", "-c", "read _")
+	cmd.Stdin = r
+	pid, err := startDetachedUpdate(cmd, 1)
+	_ = r.Close()
+	if err != nil {
+		t.Fatalf("startDetachedUpdate: %v", err)
+	}
+	if pid <= 0 {
+		t.Fatalf("startDetachedUpdate returned pid %d, want > 0", pid)
+	}
+
+	updateMu.Lock()
+	gotPID := updatePID
+	updateStarted = time.Now().Add(-(updateStaleAfter + time.Second))
+	updateMu.Unlock()
+	if gotPID != pid {
+		t.Fatalf("recorded updatePID = %d, want %d", gotPID, pid)
+	}
+	if acquireUpdateSlot(2) {
+		t.Fatal("acquire past stale window while updater is alive: got true, want false")
+	}
+
+	_ = w.Close()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		updateMu.Lock()
+		gotPID = updatePID
+		updateMu.Unlock()
+		if gotPID == 0 {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if gotPID != 0 {
+		t.Fatalf("updatePID after child exited = %d, want 0 (child was not reaped/cleared)", gotPID)
+	}
+	if !acquireUpdateSlot(2) {
+		t.Fatal("acquire past stale window after updater exited without status: got false, want true")
+	}
+}
+
+func TestStartUpdateRefusesDockerImage(t *testing.T) {
+	dbDir := t.TempDir()
+	t.Setenv("XUI_DB_FOLDER", dbDir)
+	t.Setenv("XUI_IN_DOCKER", "true")
+	dbtest.InitDB(t, filepath.Join(dbDir, "x-ui.db"))
+	resetUpdateSlot(t)
+
+	statusPath := config.GetUpdateStatusFilePath()
+	sentinel := `{"runId":"88","state":"success","exitCode":0,"finishedAt":1700000000}`
+	if err := os.WriteFile(statusPath, []byte(sentinel), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	var downloads atomic.Int32
+	origDownload := downloadPanelUpdaterFn
+	downloadPanelUpdaterFn = func() (string, error) {
+		downloads.Add(1)
+		return "", errors.New("unexpected downloader call")
+	}
+	t.Cleanup(func() { downloadPanelUpdaterFn = origDownload })
+
+	svc := &PanelService{}
+	settings := &service.SettingService{}
+	for _, tc := range []struct {
+		name string
+		call func() (int64, error)
+	}{
+		{
+			name: "default_stable",
+			call: func() (int64, error) {
+				if err := settings.SetDevChannelEnable(false); err != nil {
+					t.Fatal(err)
+				}
+				return svc.StartUpdate()
+			},
+		},
+		{name: "explicit_stable", call: func() (int64, error) { return svc.StartUpdateChannel(false) }},
+		{name: "explicit_dev", call: func() (int64, error) { return svc.StartUpdateChannel(true) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runID, err := tc.call()
+			want := errDockerImageUpdate
+			if tc.name == "explicit_dev" {
+				want = service.ErrStableUpdatesOnly
+			}
+			if !errors.Is(err, want) {
+				t.Fatalf("error = %v, want %v", err, want)
+			}
+			if runID != 0 {
+				t.Fatalf("run ID = %d, want 0", runID)
+			}
+		})
+	}
+
+	if got := downloads.Load(); got != 0 {
+		t.Fatalf("downloadPanelUpdater called %d times, want 0", got)
+	}
+	if !acquireUpdateSlot(99) {
+		t.Fatal("update slot was held after Docker refusal, want free")
+	}
+	releaseUpdateSlot()
+	gotStatus, err := os.ReadFile(statusPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(gotStatus) != sentinel {
+		t.Fatalf("status file mutated on refusal: got %s, want %s", gotStatus, sentinel)
+	}
+}
+
+func fakeLatestRelease(t *testing.T, tag *atomic.Value) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodHead {
+			http.NotFound(w, r)
+			return
+		}
+		if r.URL.Path != "/latest" {
+			t.Errorf("unexpected release lookup %s", r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(w, `{"tag_name":%q}`, tag.Load().(string))
+	}))
+	t.Cleanup(srv.Close)
+	origURL, origPage := githubReleaseBaseURL, githubReleasePageURL
+	githubReleaseBaseURL, githubReleasePageURL = srv.URL, srv.URL+"/"
+	t.Cleanup(func() { githubReleaseBaseURL, githubReleasePageURL = origURL, origPage })
+}
+
+func TestGetUpdateInfoDockerImage(t *testing.T) {
+	dbDir := t.TempDir()
+	t.Setenv("XUI_DB_FOLDER", dbDir)
+	dbtest.InitDB(t, filepath.Join(dbDir, "x-ui.db"))
+	var tag atomic.Value
+	tag.Store("v99.0.0-oidc.1")
+	fakeLatestRelease(t, &tag)
+	svc := &PanelService{}
+	for _, docker := range []bool{true, false} {
+		t.Setenv("XUI_IN_DOCKER", fmt.Sprint(docker))
+		info, err := svc.GetUpdateInfo()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Channel != "stable" || info.DockerImage != docker || info.LatestVersion != tag.Load() || !info.UpdateAvailable {
+			t.Fatalf("unexpected stable metadata %+v, docker=%v", info, docker)
+		}
+		raw, err := json.Marshal(info)
+		if err != nil || !strings.Contains(string(raw), fmt.Sprintf(`"dockerImage":%t`, docker)) {
+			t.Fatalf("missing Docker status: %s (%v)", raw, err)
+		}
+	}
+}
+
+func TestGetUpdateInfoForChannelReadsFreshMetadataAndIsolatesErrors(t *testing.T) {
+	dbDir := t.TempDir()
+	t.Setenv("XUI_DB_FOLDER", dbDir)
+	t.Setenv("XUI_IN_DOCKER", "true")
+	dbtest.InitDB(t, filepath.Join(dbDir, "x-ui.db"))
+	var tag atomic.Value
+	tag.Store("v9.8.7-oidc.1")
+	fakeLatestRelease(t, &tag)
+	svc := &PanelService{}
+	for _, ch := range []version.PanelChannel{version.ChannelDev, version.ChannelUnknown} {
+		if _, err := svc.GetUpdateInfoForChannel(ch); !errors.Is(err, service.ErrStableUpdatesOnly) {
+			t.Fatalf("channel %q: %v", ch, err)
+		}
+		if _, err := svc.LatestPublishedVersion(t.Context(), ch); !errors.Is(err, service.ErrStableUpdatesOnly) {
+			t.Fatalf("channel %q: %v", ch, err)
+		}
+	}
+	info, err := svc.GetUpdateInfoForChannel(version.ChannelStable)
+	if err != nil || info.Channel != "stable" || info.LatestVersion != tag.Load() || !info.DockerImage {
+		t.Fatalf("info = %+v, %v", info, err)
+	}
+	tag.Store("v9.8.7-oidc.2")
+	info, err = svc.GetUpdateInfo()
+	if err != nil || info.LatestVersion != tag.Load() || !info.DockerImage {
+		t.Fatalf("fresh info = %+v, %v", info, err)
+	}
+	if v, err := svc.LatestPublishedVersion(t.Context(), version.ChannelStable); err != nil || v != tag.Load() {
+		t.Fatalf("node lookup = %q, %v", v, err)
+	}
+	for _, invalid := range []string{"dev-latest", "v3.13.5", "v3.13.5-oidc.0", "v3.13.5-oidc.2147483648"} {
+		tag.Store(invalid)
+		if _, err := svc.GetUpdateInfo(); err == nil {
+			t.Fatalf("accepted non-fork or invalid release %q", invalid)
+		}
 	}
 }

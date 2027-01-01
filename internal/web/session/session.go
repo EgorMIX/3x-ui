@@ -169,7 +169,7 @@ func ClearSession(c *gin.Context) error {
 	if cookiePath == "" {
 		cookiePath = "/"
 	}
-	secure := c.Request.TLS != nil
+	secure := IsHTTPS(c)
 	s.Options(sessions.Options{
 		Path:     cookiePath,
 		MaxAge:   -1,

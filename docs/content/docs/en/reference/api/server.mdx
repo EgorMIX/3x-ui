@@ -65,8 +65,9 @@ _openapi:
       url: '#list-xray-binary-versions-available-for-install-on-this-host'
     - depth: 2
       title: Check the latest stable fork release on GitHub. A failed check returns
-        success=false.
-      url: '#check-the-latest-stable-fork-release-on-github-a-failed-check-returns-successfalse'
+        success=false. The dockerImage flag identifies installations that must
+        be updated on the host.
+      url: '#check-the-latest-stable-fork-release-on-github-a-failed-check-returns-successfalse-the-dockerimage-flag-identifies-installations-that-must-be-updated-on-the-host'
     - depth: 2
       title: Report the outcome of the most recently launched panel self-update (see
         POST updatePanel). Compare the returned runId against the one
@@ -241,8 +242,9 @@ _openapi:
       - content: List Xray binary versions available for install on this host.
         id: list-xray-binary-versions-available-for-install-on-this-host
       - content: Check the latest stable fork release on GitHub. A failed check returns
-          success=false.
-        id: check-the-latest-stable-fork-release-on-github-a-failed-check-returns-successfalse
+          success=false. The dockerImage flag identifies installations that must
+          be updated on the host.
+        id: check-the-latest-stable-fork-release-on-github-a-failed-check-returns-successfalse-the-dockerimage-flag-identifies-installations-that-must-be-updated-on-the-host
       - content: Report the outcome of the most recently launched panel self-update (see
           POST updatePanel). Compare the returned runId against the one
           updatePanel returned to tell this run apart from a stale result.

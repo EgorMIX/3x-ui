@@ -457,3 +457,59 @@ func TestOAuthReconcilePreservesWireguardDeviceIdentity(t *testing.T) {
 		t.Fatalf("next login: subID=%q want=%q err=%v", gotSubID, subID, err)
 	}
 }
+
+// A single Pocket ID account can span inbounds with different password requirements.
+// Reconciliation and the next login must keep all previous subscription credentials.
+func TestOAuthProvisionPreservesInboundPasswords(t *testing.T) {
+	setupBulkDB(t)
+	inbounds, clients, prov := &InboundService{}, &ClientService{}, &OAuthProvisionService{}
+	cfg := config.OAuthConfig{UserInboundRemarks: []string{"sso"}, UserLimitIP: 2, UserTotalGB: 7}
+	const email = "sso@example.test"
+	add := func(port int, protocol model.Protocol, template string) int {
+		t.Helper()
+		ib := mkInbound(t, port, protocol, fmt.Sprintf(template, ""))
+		if err := database.GetDB().Model(ib).Update("remark", "sso").Error; err != nil {
+			t.Fatal(err)
+		}
+		return ib.Id
+	}
+	login := func() string {
+		t.Helper()
+		subID, _, err := prov.EnsureUserClient(inbounds, clients, cfg, "test-oidc-subject", email)
+		if err != nil || !SubIDValid(subID) {
+			t.Fatalf("provision failed or invalid subscription ID: %v", err)
+		}
+		return subID
+	}
+	trojan := add(24451, model.Trojan, trojanSettings)
+	short := add(24452, model.Shadowsocks, ss128Settings)
+	subID := login()
+	password := func(id int) string {
+		t.Helper()
+		entry := inboundClientByEmail(t, id, email)
+		served, err := clients.ListForInbound(nil, id)
+		if err != nil || len(served) != 1 || served[0].Password != entry.Password || entry.Password == "" || entry.SubID != subID {
+			t.Fatalf("inbound %d did not return the provisioned credentials: %v", id, err)
+		}
+		return entry.Password
+	}
+	before, beforeShort := password(trojan), password(short)
+	if !validShadowsocksClientKey(ss128, beforeShort) {
+		t.Fatal("wrong password for the 128-bit method")
+	}
+	long := add(24453, model.Shadowsocks, ss256Settings)
+	if n, _, err := prov.ReconcileAll(inbounds, clients, cfg); err != nil || n != 1 {
+		t.Fatalf("reconcile: %d, %v", n, err)
+	}
+	beforeLong := password(long)
+	if !validShadowsocksClientKey(ss256, beforeLong) {
+		t.Fatal("wrong password for the 256-bit method")
+	}
+	if login() != subID || password(trojan) != before || password(short) != beforeShort || password(long) != beforeLong {
+		t.Fatal("reconciliation or repeat login rotated existing credentials")
+	}
+	record := lookupClientRecord(t, email)
+	if record.LimitIP != 2 || record.TotalGB != 7*1024*1024*1024 {
+		t.Fatal("SSO limits changed after attachment")
+	}
+}

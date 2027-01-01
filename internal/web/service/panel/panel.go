@@ -3,6 +3,7 @@ package panel
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -34,6 +35,7 @@ type PanelUpdateInfo struct {
 	CurrentVersion  string `json:"currentVersion"`
 	LatestVersion   string `json:"latestVersion"`
 	UpdateAvailable bool   `json:"updateAvailable"`
+	DockerImage     bool   `json:"dockerImage"`
 }
 
 const (
@@ -62,6 +64,20 @@ type PanelUpdateStatus struct {
 }
 
 var stablePanelTag = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+-oidc\.[1-9][0-9]*$`)
+
+// isDockerImage reports whether the panel explicitly runs from the official Docker image.
+func isDockerImage() bool {
+	return os.Getenv("XUI_IN_DOCKER") == "true"
+}
+
+var (
+	githubReleasePageURL   = "https://github.com/EgorMIX/3x-ui/releases/"
+	githubReleaseBaseURL   = "https://api.github.com/repos/EgorMIX/3x-ui/releases"
+	downloadPanelUpdaterFn = downloadPanelUpdater
+)
+
+// errDockerImageUpdate refuses an in-place update of files the image owns; masters show it for a Docker node.
+var errDockerImageUpdate = errors.New("this panel runs from a Docker image and cannot update itself: update the image and recreate the container on the host, with 'docker compose pull && docker compose up -d', or 'git pull && docker compose up -d --build' if you build it from the repository")
 
 // updateMu guards updateRunning/updateStarted/updateRunID/updatePID, which
 // stop a second self-update from launching while one is still in flight (two
@@ -122,7 +138,7 @@ func (s *PanelService) RestartPanel(delay time.Duration) error {
 
 // GetUpdateInfo always checks stable releases, including on installations that previously selected dev.
 func (s *PanelService) GetUpdateInfo() (*PanelUpdateInfo, error) {
-	latest, err := fetchLatestPanelVersion()
+	latest, err := s.LatestPublishedVersion(context.Background(), version.ChannelStable)
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +148,24 @@ func (s *PanelService) GetUpdateInfo() (*PanelUpdateInfo, error) {
 		CurrentVersion:  current,
 		LatestVersion:   latest,
 		UpdateAvailable: isNewerVersion(latest, current),
+		DockerImage:     isDockerImage(),
 	}, nil
+}
+
+// GetUpdateInfoForChannel returns fresh metadata for the stable fork channel.
+func (s *PanelService) GetUpdateInfoForChannel(channel version.PanelChannel) (*PanelUpdateInfo, error) {
+	if channel != version.ChannelStable {
+		return nil, service.ErrStableUpdatesOnly
+	}
+	return s.GetUpdateInfo()
+}
+
+// LatestPublishedVersion is used by the node update preflight to prevent downgrades.
+func (s *PanelService) LatestPublishedVersion(ctx context.Context, channel version.PanelChannel) (string, error) {
+	if channel != version.ChannelStable {
+		return "", service.ErrStableUpdatesOnly
+	}
+	return fetchLatestPanelVersion(ctx)
 }
 
 // StartUpdate launches the updater and returns the run ID for GetUpdateStatus.
@@ -167,6 +200,9 @@ func (s *PanelService) StartUpdateChannel(dev bool) (int64, error) {
 		return 0, service.ErrStableUpdatesOnly
 	}
 
+	if isDockerImage() {
+		return 0, errDockerImageUpdate
+	}
 	runID := time.Now().UnixNano()
 	if !acquireUpdateSlot(runID) {
 		return 0, fmt.Errorf("a panel update is already in progress")
@@ -187,7 +223,11 @@ func (s *PanelService) StartUpdateChannel(dev bool) (int64, error) {
 		return 0, fmt.Errorf("bash is required to run the panel updater: %w", err)
 	}
 
-	scriptPath, err := downloadPanelUpdater()
+	egressProxy, err := (&service.SettingService{}).PanelEgressProxyURL()
+	if err != nil {
+		return 0, err
+	}
+	scriptPath, err := downloadPanelUpdaterFn()
 	if err != nil {
 		return 0, err
 	}
@@ -200,7 +240,7 @@ func (s *PanelService) StartUpdateChannel(dev bool) (int64, error) {
 	statusFileEnv := "XUI_UPDATE_STATUS_FILE=" + statusFile
 	// update.sh sends its curl downloads through the panel egress bridge. With socks5h the
 	// proxy resolves GitHub's hostnames, since this server's own DNS may be filtered.
-	egressEnv := "XUI_UPDATE_PROXY=" + strings.Replace((&service.SettingService{}).PanelEgressProxyURL(), "socks5://", "socks5h://", 1)
+	egressEnv := "XUI_UPDATE_PROXY=" + strings.Replace(egressProxy, "socks5://", "socks5h://", 1)
 	proxyEnv := updateProxyEnvVars()
 
 	if systemdRun, err := exec.LookPath("systemd-run"); err == nil {
@@ -244,18 +284,29 @@ func (s *PanelService) StartUpdateChannel(dev bool) (int64, error) {
 		statusFileEnv,
 		egressEnv,
 	)
-	setDetachedProcess(cmd)
-	if err := cmd.Start(); err != nil {
+	if _, err := startDetachedUpdate(cmd, runID); err != nil {
 		_ = os.Remove(scriptPath)
 		return 0, fmt.Errorf("failed to start panel update job: %w", err)
 	}
-	if err := cmd.Process.Release(); err != nil {
-		logger.Warning("failed to release panel update process:", err)
-	}
-	logger.Infof("started panel update job with pid %d", cmd.Process.Pid)
-	recordUpdatePID(cmd.Process.Pid)
 	launched = true
 	return runID, nil
+}
+
+// startDetachedUpdate starts cmd detached, records its PID, and reaps it via
+// Wait so an exited updater cannot linger as a zombie looking alive to kill(0).
+func startDetachedUpdate(cmd *exec.Cmd, runID int64) (int, error) {
+	setDetachedProcess(cmd)
+	if err := cmd.Start(); err != nil {
+		return 0, err
+	}
+	pid := cmd.Process.Pid
+	logger.Infof("started panel update job with pid %d", pid)
+	recordUpdatePID(pid)
+	go func() {
+		_ = cmd.Wait()
+		clearUpdatePID(runID, pid)
+	}()
+	return pid, nil
 }
 
 // updateProxyEnvVars forwards ambient proxy env vars to systemd-run's child,
@@ -309,6 +360,14 @@ func acquireUpdateSlot(runID int64) bool {
 func recordUpdatePID(pid int) {
 	updateMu.Lock()
 	updatePID = pid
+	updateMu.Unlock()
+}
+
+func clearUpdatePID(runID int64, pid int) {
+	updateMu.Lock()
+	if updateRunID == runID && updatePID == pid {
+		updatePID = 0
+	}
 	updateMu.Unlock()
 }
 
@@ -371,20 +430,18 @@ func downloadPanelUpdater() (string, error) {
 	return path, nil
 }
 
-func fetchLatestPanelVersion() (string, error) {
-	const releases = "https://github.com/EgorMIX/3x-ui/releases/"
-	const api = "https://api.github.com/repos/EgorMIX/3x-ui/releases/latest"
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+func fetchLatestPanelVersion(parent context.Context) (string, error) {
+	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
 	defer cancel()
 	client := (&service.SettingService{}).NewProxiedHTTPClient(10 * time.Second)
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 	// The web redirect works even when shared addresses hit GitHub's API quota.
-	if tag := latestTagRedirect(ctx, client, releases); tag != "" {
+	if tag := latestTagRedirect(ctx, client, githubReleasePageURL); tag != "" {
 		return tag, nil
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, api, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, githubReleaseBaseURL+"/latest", nil)
 	if err != nil {
 		return "", err
 	}
@@ -400,10 +457,15 @@ func fetchLatestPanelVersion() (string, error) {
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxPanelReleaseBytes)).Decode(&release); err != nil {
 		return "", err
 	}
-	if !stablePanelTag.MatchString(release.TagName) {
+	if !isStablePanelTag(release.TagName) {
 		return "", fmt.Errorf("unexpected stable panel release tag")
 	}
 	return release.TagName, nil
+}
+
+func isStablePanelTag(tag string) bool {
+	ch, _ := version.ClassifyPanelVersion(tag)
+	return ch == version.ChannelStable && stablePanelTag.MatchString(tag)
 }
 
 func latestTagRedirect(parent context.Context, client *http.Client, releases string) string {
@@ -426,7 +488,7 @@ func latestTagRedirect(parent context.Context, client *http.Client, releases str
 		return ""
 	}
 	tag, ok := strings.CutPrefix(location.String(), releases+"tag/")
-	if !ok || !stablePanelTag.MatchString(tag) {
+	if !ok || !isStablePanelTag(tag) {
 		return ""
 	}
 	return tag

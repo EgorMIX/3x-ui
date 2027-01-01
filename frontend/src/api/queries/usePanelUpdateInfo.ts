@@ -7,6 +7,7 @@ export interface PanelUpdateInfo {
   currentVersion: string;
   latestVersion: string;
   updateAvailable: boolean;
+  dockerImage?: boolean;
 }
 
 const unknown: PanelUpdateInfo = { currentVersion: '', latestVersion: '', updateAvailable: false };

@@ -15,6 +15,59 @@ describe('panel update modal', () => {
     vi.mocked(HttpUtil.post).mockReset();
   });
 
+  function mockModalConfirm() {
+    const confirm = vi.fn();
+    const useModal = vi.spyOn(Modal, 'useModal').mockReturnValue([
+      {
+        confirm,
+        error: vi.fn(),
+        warning: vi.fn(),
+      } as unknown as ReturnType<typeof Modal.useModal>[0],
+      <span key="modal-context" />,
+    ]);
+    restoreUseModal = () => useModal.mockRestore();
+    return confirm;
+  }
+
+  it.each([true, false])(
+    'requires host updates for Docker even when updateAvailable=%s',
+    (updateAvailable) => {
+      const confirm = mockModalConfirm();
+      const onBusy = vi.fn();
+      const onClose = vi.fn();
+      renderWithProviders(
+        <PanelUpdateModal
+          open
+          checking={false}
+          onRetry={vi.fn()}
+          info={{
+            currentVersion: '3.13.5-oidc.1',
+            latestVersion: updateAvailable ? 'v3.13.5-oidc.2' : 'v3.13.5-oidc.1',
+            updateAvailable,
+            dockerImage: true,
+          }}
+          onClose={onClose}
+          onBusy={onBusy}
+        />,
+      );
+      expect(
+        screen.getByText(/This panel runs from a Docker image and cannot update itself in place/),
+      ).toBeTruthy();
+      expect(screen.getByText(/Pull your configured image and tag/)).toBeTruthy();
+      expect(screen.getByText(/rebuild for build-based Compose/)).toBeTruthy();
+      expect(screen.queryByText(/This will update 3X-UI itself/)).toBeNull();
+      expect(screen.getByText('v3.13.5-oidc.1')).toBeTruthy();
+      if (updateAvailable) expect(screen.getByText('v3.13.5-oidc.2')).toBeTruthy();
+      const button = screen.getByRole<HTMLButtonElement>('button', { name: /Update Panel/ });
+      expect(button.disabled).toBe(true);
+      fireEvent.click(button);
+      expect(confirm).not.toHaveBeenCalled();
+      expect(onBusy).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(HttpUtil.post).not.toHaveBeenCalled();
+    },
+  );
+
   it('offers a retry instead of reporting a failed lookup as up to date', () => {
     const onRetry = vi.fn();
     renderWithProviders(
@@ -79,16 +132,7 @@ describe('panel update modal', () => {
   });
 
   it('lets the confirmation close before the update request finishes', () => {
-    const confirm = vi.fn();
-    const useModal = vi.spyOn(Modal, 'useModal').mockReturnValue([
-      {
-        confirm,
-        error: vi.fn(),
-        warning: vi.fn(),
-      } as unknown as ReturnType<typeof Modal.useModal>[0],
-      <span key="modal-context" />,
-    ]);
-    restoreUseModal = () => useModal.mockRestore();
+    const confirm = mockModalConfirm();
     vi.mocked(HttpUtil.post).mockReturnValue(new Promise(() => {}));
     const onClose = vi.fn();
     const onBusy = vi.fn();

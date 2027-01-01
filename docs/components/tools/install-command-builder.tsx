@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import {
   buildScriptCommand,
+  installValidationError,
   buildDockerRun,
   buildDockerCompose,
   type InstallMethod,
@@ -27,6 +28,7 @@ export function InstallCommandBuilder() {
     webBasePath,
   };
 
+  const error = installValidationError(options);
   return (
     <ToolFrame
       title="Install command builder"
@@ -39,14 +41,15 @@ export function InstallCommandBuilder() {
           onChange={(v) => setMethod(v as InstallMethod)}
           options={['script', 'docker']}
         />
-        <TextField
-          label="Version"
-          value={version}
-          onChange={setVersion}
-          placeholder="latest"
-          hint="blank = latest stable · a tag like v3.4.0 · or dev-latest for the rolling dev build"
-        />
-        {method === 'docker' ? (
+        {method === 'script' ? (
+          <TextField
+            label="Version"
+            value={version}
+            onChange={setVersion}
+            placeholder="latest"
+            hint="Leave blank for the latest stable release or enter a tag such as v3.13.5-oidc.1."
+          />
+        ) : (
           <>
             <TextField
               label="Panel port"
@@ -61,24 +64,35 @@ export function InstallCommandBuilder() {
               placeholder="/panel"
             />
           </>
-        ) : null}
+        )}
       </div>
 
-      <div className="mt-3">
-        <CheckboxField
-          label="Enable Fail2ban"
-          checked={enableFail2ban}
-          onChange={setEnableFail2ban}
-        />
-      </div>
+      {method === 'docker' && (
+        <div className="mt-3">
+          <p>
+            Run Docker commands in the OIDC fork’s repository root. Compose builds from the local
+            Dockerfile.
+          </p>
+          <CheckboxField
+            label="Enable Fail2ban"
+            checked={enableFail2ban}
+            onChange={setEnableFail2ban}
+          />
+        </div>
+      )}
 
       <div className="mt-4 grid grid-cols-1 gap-4">
-        {method === 'script' ? (
+        {error ? (
+          <p role="alert">{error}</p>
+        ) : method === 'script' ? (
           <OutputBlock label="Run on your server" value={buildScriptCommand(options)} />
         ) : (
           <>
             <OutputBlock label="docker run" value={buildDockerRun(options)} />
-            <OutputBlock label="docker-compose.yml" value={buildDockerCompose(options)} />
+            <OutputBlock
+              label="docker-compose.yml · run docker compose up -d --build"
+              value={buildDockerCompose(options)}
+            />
           </>
         )}
       </div>
